@@ -84,12 +84,19 @@ func (h *Handler) template(c *fiber.Ctx) error {
 	if err != nil {
 		return errorResponse(c, 422, "langkah tidak valid")
 	}
+	if err := h.requireService(c); err != nil {
+		return err
+	}
 	data, err := h.service.Template(c.UserContext(), c.Params("id"), step)
 	if err != nil {
 		return errorResponse(c, 409, err.Error())
 	}
 	c.Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	c.Set("Content-Disposition", "attachment; filename=standard-setting-langkah-"+strconv.Itoa(step)+".xlsx")
+	filename := "standard-setting-langkah-" + strconv.Itoa(step) + ".xlsx"
+	if step == 6 {
+		filename = "template-skor-peserta.xlsx"
+	}
+	c.Set("Content-Disposition", "attachment; filename="+filename)
 	return c.Send(data)
 }
 func (h *Handler) importWorkbook(c *fiber.Ctx) error {

@@ -753,6 +753,7 @@ paths:
             - 2
             - 3
             - 4
+            - 6
     get:
       tags:
         - Projects
@@ -760,11 +761,13 @@ paths:
         - admin_super
         - admin
       operationId: template
-      summary: Unduh template XLSX terikat proyek, langkah dan version
+      summary: Unduh template Excel proyek
       description: >-
         Langkah 3–4 memerlukan kebutuhan panelis lengkap. Kolom prefill diverifikasi kembali saat impor.
         Langkah 4 memiliki kolom mata_pelajaran, role, nama, username, password. Password selalu kosong
         pada template; wajib diisi hanya untuk akun baru dan harus tetap kosong untuk akun existing.
+        Langkah 6 menyediakan lembar kosong dengan header kode_mapel, nbk_rawskor, dan
+        persentase_peserta_lulus untuk semua status proyek.
       responses:
         '200':
           description: Workbook XLSX

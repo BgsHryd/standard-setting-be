@@ -17,6 +17,33 @@ import (
 
 var passConversionHeaders = []string{"kode_mapel", "nbk_rawskor", "persentase_peserta_lulus"}
 
+func passConversionTemplate() ([]byte, error) {
+	book := excelize.NewFile()
+	defer book.Close()
+	const sheet = "Sheet1"
+	if err := book.SetSheetRow(sheet, "A1", &passConversionHeaders); err != nil {
+		return nil, err
+	}
+	if err := book.SetColWidth(sheet, "A", "C", 30); err != nil {
+		return nil, err
+	}
+	header, err := book.NewStyle(&excelize.Style{
+		Font: &excelize.Font{Bold: true, Color: "FFFFFF"},
+		Fill: excelize.Fill{Type: "pattern", Color: []string{"267775"}, Pattern: 1},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := book.SetCellStyle(sheet, "A1", "C1", header); err != nil {
+		return nil, err
+	}
+	buffer, err := book.WriteToBuffer()
+	if err != nil {
+		return nil, err
+	}
+	return buffer.Bytes(), nil
+}
+
 func parsePassConversion(data []byte) (*domain.PassConversion, error) {
 	if err := validateScoreWorkbookArchive(data); err != nil {
 		return nil, err

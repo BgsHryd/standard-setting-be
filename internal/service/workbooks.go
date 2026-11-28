@@ -40,9 +40,15 @@ type ImportPreview struct {
 }
 
 func (s *Service) Template(ctx context.Context, id string, step int) ([]byte, error) {
+	if step == 6 {
+		if _, err := s.store.GetProject(ctx, id); err != nil {
+			return nil, err
+		}
+		return passConversionTemplate()
+	}
 	headers, ok := workbookHeaders[step]
 	if !ok {
-		return nil, errors.New("template hanya untuk langkah 2–4")
+		return nil, errors.New("template hanya untuk langkah 2–4 dan 6")
 	}
 	p, err := s.GetProject(ctx, id)
 	if err != nil {
