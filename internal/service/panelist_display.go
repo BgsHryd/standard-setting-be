@@ -9,14 +9,16 @@ import (
 )
 
 type PanelistDisplayInput struct {
-	ShowKJ         bool `json:"showKJ"`
-	ShowMeasure    bool `json:"showMeasure"`
-	ProjectVersion int  `json:"projectVersion"`
+	ShowKJ         bool  `json:"showKJ"`
+	ShowMeasure    bool  `json:"showMeasure"`
+	ShowWrightMap  *bool `json:"showWrightMap"`
+	ProjectVersion int   `json:"projectVersion"`
 }
 
 type PanelistDisplayView struct {
 	ShowKJ         bool `json:"showKJ"`
 	ShowMeasure    bool `json:"showMeasure"`
+	ShowWrightMap  bool `json:"showWrightMap"`
 	ProjectVersion int  `json:"projectVersion"`
 }
 
@@ -54,8 +56,12 @@ func (s *Service) SetPanelistDisplay(ctx context.Context, actor string, input Pa
 		if err := s.store.TouchProject(tx, p.ID); err != nil {
 			return err
 		}
-		p.Subjects[index].ShowKJ = input.ShowKJ
-		p.Subjects[index].ShowMeasure = input.ShowMeasure
+		subject := &p.Subjects[index]
+		subject.ShowKJ = input.ShowKJ
+		subject.ShowMeasure = input.ShowMeasure
+		if input.ShowWrightMap != nil {
+			subject.ShowWrightMap = input.ShowWrightMap
+		}
 		p.Version++
 		p.UpdatedAt = time.Now().UTC()
 		if err := s.store.SaveProject(tx, p); err != nil {
@@ -64,7 +70,10 @@ func (s *Service) SetPanelistDisplay(ctx context.Context, actor string, input Pa
 		if err := s.recordAudit(tx, actor, p.ID, p.ID, "panelist_display_update"); err != nil {
 			return err
 		}
-		result = PanelistDisplayView{ShowKJ: input.ShowKJ, ShowMeasure: input.ShowMeasure, ProjectVersion: p.Version}
+		result = PanelistDisplayView{
+			ShowKJ: subject.ShowKJ, ShowMeasure: subject.ShowMeasure,
+			ShowWrightMap: subject.WrightMapVisibleToPanelists(), ProjectVersion: p.Version,
+		}
 		return nil
 	})
 	return result, err

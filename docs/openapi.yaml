@@ -1356,10 +1356,12 @@ paths:
       x-roles:
         - pic_mapel
       operationId: setPanelistDisplay
-      summary: Atur tampilan KJ dan Measure untuk panelis mapel sendiri
+      summary: Atur tampilan KJ, Measure, dan Wright map untuk panelis mapel sendiri
       description: >-
-        Scope berasal dari PIC aktif yang masih ditugaskan. Kedua toggle default false dan disimpan
-        per proyek-mapel. projectVersion harus terkini; versi stale 409. Proyek selesai terkunci.
+        Scope berasal dari PIC aktif yang masih ditugaskan. KJ dan Measure default false.
+        Wright map default tersembunyi; kirim showWrightMap=true untuk memberi akses panelis.
+        Jika showWrightMap tidak dikirim, pengaturannya dipertahankan.
+        Pengaturan disimpan per proyek-mapel. projectVersion harus terkini; versi stale 409. Proyek selesai terkunci.
         Update atomik menaikkan versi proyek serta mencatat audit, tanpa mengubah jawaban atau putaran.
         Panelis menerima perubahan pada polling borang berikutnya. Field kj dan measure OFF tidak dikirim pada items borang. simulationKey tersedia secara terpisah untuk contoh PGK aktif, independen dari showKJ.
       requestBody:
@@ -1373,6 +1375,8 @@ paths:
                 showKJ:
                   type: boolean
                 showMeasure:
+                  type: boolean
+                showWrightMap:
                   type: boolean
                 projectVersion:
                   type: integer
@@ -1393,6 +1397,8 @@ paths:
                           showKJ:
                             type: boolean
                           showMeasure:
+                            type: boolean
+                          showWrightMap:
                             type: boolean
                           projectVersion:
                             type: integer
@@ -3784,6 +3790,11 @@ components:
           default: false
           readOnly: true
           description: Diatur melalui konfigurasi PIC, dipertahankan saat save proyek admin.
+        showWrightMap:
+          type: boolean
+          default: false
+          readOnly: true
+          description: Diatur melalui konfigurasi PIC. Panelis hanya dapat membuka Wright map jika true.
         practiceStatus:
           type: "string"
           enum:

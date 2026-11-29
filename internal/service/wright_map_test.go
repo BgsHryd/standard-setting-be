@@ -64,6 +64,8 @@ func wrightFixture() (*Service, *wrightMemoryStore) {
 func TestWrightMapMissingReplacementAndVersion(t *testing.T) {
 	s, st := wrightFixture()
 	ctx := context.Background()
+	show := true
+	st.project.Subjects[0].ShowWrightMap = &show
 	if v, e := s.WrightMap(ctx, "panel", "p", "MAT"); e != nil || v != nil {
 		t.Fatal(v, e)
 	}

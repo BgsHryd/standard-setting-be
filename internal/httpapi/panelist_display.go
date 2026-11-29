@@ -45,13 +45,15 @@ func (h *Handler) setPanelistDisplay(c *fiber.Ctx) error {
 	var request struct {
 		ShowKJ         *bool `json:"showKJ"`
 		ShowMeasure    *bool `json:"showMeasure"`
+		ShowWrightMap  *bool `json:"showWrightMap"`
 		ProjectVersion *int  `json:"projectVersion"`
 	}
 	if err := c.BodyParser(&request); err != nil || request.ShowKJ == nil || request.ShowMeasure == nil || request.ProjectVersion == nil || *request.ProjectVersion < 0 {
 		return errorResponse(c, 422, "showKJ, showMeasure, dan projectVersion wajib diisi dengan nilai yang valid")
 	}
 	result, err := h.service.SetPanelistDisplay(c.UserContext(), getClaims(c).Subject, service.PanelistDisplayInput{
-		ShowKJ: *request.ShowKJ, ShowMeasure: *request.ShowMeasure, ProjectVersion: *request.ProjectVersion,
+		ShowKJ: *request.ShowKJ, ShowMeasure: *request.ShowMeasure,
+		ShowWrightMap: request.ShowWrightMap, ProjectVersion: *request.ProjectVersion,
 	})
 	if err != nil {
 		return coreError(c, err, 422)

@@ -84,13 +84,16 @@ func TestPanelistDisplayRejectsUnassignedOrInactiveActors(t *testing.T) {
 func TestAdminProjectSavePreservesPICDisplaySettings(t *testing.T) {
 	ctx, s, st, p := fixture(t, false)
 	p.Subjects[0].ShowKJ, p.Subjects[0].ShowMeasure = true, true
+	show := true
+	p.Subjects[0].ShowWrightMap = &show
 	if err := st.SaveProject(ctx, p); err != nil {
 		t.Fatal(err)
 	}
-	// Older admin forms can omit both fields. Only the PIC endpoint controls them.
+	// Older admin forms can omit these fields. Only the PIC endpoint controls them.
 	p.Subjects[0].ShowKJ, p.Subjects[0].ShowMeasure = false, false
+	p.Subjects[0].ShowWrightMap = nil
 	saved, err := s.SaveProject(ctx, p, "admin")
-	if err != nil || !saved.Subjects[0].ShowKJ || !saved.Subjects[0].ShowMeasure {
+	if err != nil || !saved.Subjects[0].ShowKJ || !saved.Subjects[0].ShowMeasure || !saved.Subjects[0].WrightMapVisibleToPanelists() {
 		t.Fatal("admin save reset PIC display settings", err)
 	}
 }

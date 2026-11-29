@@ -47,7 +47,7 @@ func (s *Service) wrightMapAccess(ctx context.Context, actor, projectID, subject
 		if u.Role.IsAdministrative() || (u.Role == domain.RolePICMapel && sub.PICUserID == u.ID) {
 			assigned = true
 		}
-		if u.Role == domain.RolePanelist {
+		if u.Role == domain.RolePanelist && sub.WrightMapVisibleToPanelists() {
 			for _, id := range sub.PanelistUserIDs {
 				if id == u.ID {
 					assigned = true
