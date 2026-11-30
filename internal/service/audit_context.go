@@ -26,6 +26,9 @@ func (s *Service) AuditContexts(ctx context.Context, events []domain.AuditEvent)
 		if event.Action == "question_instructions_update" {
 			context.TargetLabel = "Config · Petunjuk jenis soal"
 		}
+		if event.Action == "catalog_item_delete" {
+			context.TargetLabel = "ID butir " + event.TargetID
+		}
 		if event.ProjectID == "" {
 			result[event.ID] = context
 			continue

@@ -102,6 +102,7 @@ func New(config Config) *App {
 	admin.Get("/projects/:id/monitoring/all", handler.requireRoles(domain.RoleAdminSuper, domain.RoleAdmin, domain.RoleUserMonitoring), handler.monitoringAll)
 	admin.Get("/items", adminRole, handler.listItems)
 	admin.Post("/items", adminRole, handler.saveItems)
+	admin.Delete("/items", handler.requireRoles(domain.RoleAdminSuper), handler.deleteCatalogItems)
 	admin.Get("/items/:id/result", adminRole, handler.itemResult)
 	admin.Get("/items/:id", adminRole, handler.itemDetail)
 	admin.Get("/projects/:id/monitoring", adminRole, handler.adminMonitoring)
