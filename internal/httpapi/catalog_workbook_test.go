@@ -16,7 +16,7 @@ func TestCatalogWorkbookRoutesRejectNonAdminBeforeReadingUpload(t *testing.T) {
 	h := &Handler{}
 	app := fiber.New()
 	h.registerCatalogWorkbookRoutes(app.Group("/api/v1"), func(c *fiber.Ctx) error { return c.SendStatus(403) })
-	for _, kind := range []string{"subjects", "items"} {
+	for _, kind := range []string{"subjects", "items", service.CatalogWorkbookItemUpdate} {
 		for _, method := range []string{"GET", "POST"} {
 			suffix := "template"
 			if method == "POST" {
@@ -55,5 +55,19 @@ func TestCatalogWorkbookTransportRejectsInvalidUploadAndApplyFlag(t *testing.T) 
 			}
 			response.Body.Close()
 		})
+	}
+}
+
+func TestCatalogItemUpdateTemplateDownload(t *testing.T) {
+	h := &Handler{service: service.New(nil, nil, "")}
+	app := fiber.New()
+	h.registerCatalogWorkbookRoutes(app.Group("/api/v1"), func(c *fiber.Ctx) error { return c.Next() })
+	response, err := app.Test(httptest.NewRequest("GET", "/api/v1/catalog-workbook/items-update/template", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != 200 || !strings.Contains(response.Header.Get("Content-Disposition"), "filename=template-update-data-butir_") {
+		t.Fatalf("unexpected response: %d %v", response.StatusCode, response.Header)
 	}
 }

@@ -187,7 +187,7 @@ func (s *Service) UpsertItems(ctx context.Context, items []domain.Item) error {
 				item.OptionCount = nil
 			}
 			if err == nil {
-				if (old.UsageStatus != domain.ItemAvailable && old.UsageStatus != domain.ItemAllocated) || old.ReadOnly || (old.UsageStatus == domain.ItemAvailable && old.ProjectID != "") {
+				if !canEditCatalogItem(old) {
 					return errors.New("butir yang sudah diuji atau terkunci hanya dapat dilihat")
 				}
 				if old.UsageStatus == domain.ItemAllocated {
@@ -196,20 +196,8 @@ func (s *Service) UpsertItems(ctx context.Context, items []domain.Item) error {
 					}
 					// Serialize metadata changes with grading/configuration in every project
 					// using this item, including shared allocations.
-					projects, err := s.store.ListProjects(tx)
-					if err != nil {
+					if err := s.touchProjectsUsingCatalogItems(tx, map[string]string{old.ID: old.ProjectID}); err != nil {
 						return err
-					}
-					for _, project := range projects {
-						used := project.ID == old.ProjectID
-						for _, subject := range project.Subjects {
-							used = used || contains(subject.ItemIDs, old.ID)
-						}
-						if used {
-							if err := s.store.TouchProject(tx, project.ID); err != nil {
-								return err
-							}
-						}
 					}
 				}
 				item.CreatedAt = old.CreatedAt

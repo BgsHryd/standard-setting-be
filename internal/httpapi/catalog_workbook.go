@@ -15,21 +15,31 @@ func (h *Handler) registerCatalogWorkbookRoutes(admin fiber.Router, adminRole fi
 	admin.Post("/catalog-workbook/:kind/import", adminRole, h.catalogWorkbookImport)
 }
 
+func catalogWorkbookName(kind string) string {
+	switch kind {
+	case "subjects":
+		return "mata-pelajaran"
+	case "items":
+		return "id-butir"
+	case service.CatalogWorkbookItemUpdate:
+		return "update-data-butir"
+	default:
+		return ""
+	}
+}
+
 func (h *Handler) catalogWorkbookTemplate(c *fiber.Ctx) error {
 	if err := h.requireService(c); err != nil {
 		return err
 	}
 	kind := c.Params("kind")
-	if kind != "subjects" && kind != "items" {
+	name := catalogWorkbookName(kind)
+	if name == "" {
 		return errorResponse(c, 422, "jenis impor tidak dikenal")
 	}
 	data, err := h.service.CatalogWorkbookTemplate(c.UserContext(), kind)
 	if err != nil {
 		return errorResponse(c, 409, err.Error())
-	}
-	name := "mata-pelajaran"
-	if kind == "items" {
-		name = "id-butir"
 	}
 	timestamp := time.Now().In(time.FixedZone("Asia/Jakarta", 7*60*60)).Format("20060102-150405")
 	c.Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -42,7 +52,7 @@ func (h *Handler) catalogWorkbookImport(c *fiber.Ctx) error {
 		return err
 	}
 	kind := c.Params("kind")
-	if kind != "subjects" && kind != "items" {
+	if catalogWorkbookName(kind) == "" {
 		return errorResponse(c, 422, "jenis impor tidak dikenal")
 	}
 	const limit = 5 * 1024 * 1024

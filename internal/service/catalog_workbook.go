@@ -30,6 +30,8 @@ type CatalogWorkbookRow struct {
 
 var ErrInvalidCatalogWorkbook = errors.New("file Excel tidak valid")
 
+const CatalogWorkbookItemUpdate = "items-update"
+
 type CatalogWorkbookPreview struct {
 	Valid   bool                 `json:"valid"`
 	Applied bool                 `json:"applied"`
@@ -44,8 +46,10 @@ func catalogHeaders(kind string) ([]string, error) {
 		return []string{"kode_mapel", "mata_pelajaran", "jenis_mapel"}, nil
 	case "items":
 		return []string{"id_butir", "kode_mapel", "bentuk_soal", "skor_maksimum", "kj", "measure", "rubrik", "kategori_measure", "jumlah_opsi"}, nil
+	case CatalogWorkbookItemUpdate:
+		return []string{"id_butir", "kj", "measure", "kategori_measure"}, nil
 	default:
-		return nil, errors.New("jenis impor harus items atau subjects")
+		return nil, errors.New("jenis impor tidak dikenal")
 	}
 }
 
@@ -76,12 +80,23 @@ func (s *Service) CatalogWorkbookTemplate(ctx context.Context, kind string) ([]b
 		"Kode mapel: 2–20 huruf/angka, boleh - atau _, diawali huruf. Kode disimpan dalam huruf besar.",
 		"Jangan gunakan formula, macro, atau tautan eksternal. Format sel teks menjaga ID seperti 001 tetap utuh.",
 	}
-	if kind == "subjects" {
+	switch kind {
+	case CatalogWorkbookItemUpdate:
+		guide = []string{
+			guide[0],
+			"Gunakan ID butir yang sudah ada. ID yang tidak terdaftar, terkunci, atau ganda menolak seluruh file.",
+			"Isi minimal satu nilai per ID. Sel kosong mempertahankan nilai saat ini.",
+			"kj: ikuti format kunci jawaban dan jumlah opsi butir.",
+			"measure: gunakan angka bulat atau desimal, misalnya 0, -2, 1.25, atau -1,25.",
+			"kategori_measure: Sukar, Sedang, atau Mudah.",
+			guide[3],
+		}
+	case "subjects":
 		guide = append(guide,
 			"Mata pelajaran: nama 2–100 karakter, unik tanpa membedakan huruf besar/kecil atau spasi berulang.",
 			"jenis_mapel: Umum atau Khusus. Sel kosong dan template lama dianggap Khusus.",
 		)
-	} else {
+	case "items":
 		guide = append(guide,
 			"kode_mapel harus sudah terdaftar; lihat sheet Referensi mapel. ID butir wajib dan maksimal 200 karakter.",
 			"bentuk_soal: Pilihan Ganda, Pilihan Ganda Kompleks MCMA, Pilihan Ganda Kompleks BS, Essay; atau pilihan_ganda, pilihan_ganda_kompleks_mcma, pilihan_ganda_kompleks_bs, essay. PG Kompleks/pilihan_ganda_kompleks tetap diterima untuk kompatibilitas data lama.",
@@ -118,8 +133,7 @@ func (s *Service) CatalogWorkbookTemplate(ctx context.Context, kind string) ([]b
 	return buffer.Bytes(), nil
 }
 
-// ImportCatalogWorkbook never upserts existing records. Validation and insertion
-// share one transaction so any later write failure rolls back the entire file.
+// ImportCatalogWorkbook uses separate insert-only and update-only operations.
 func (s *Service) ImportCatalogWorkbook(ctx context.Context, kind string, data []byte, apply bool) (CatalogWorkbookPreview, error) {
 	result := CatalogWorkbookPreview{}
 	headers, err := catalogHeaders(kind)
@@ -137,6 +151,9 @@ func (s *Service) ImportCatalogWorkbook(ctx context.Context, kind string, data [
 	}
 	if len(rows) > workbookRows+1 {
 		return result, fmt.Errorf("%w: maksimal 5000 baris data", ErrInvalidCatalogWorkbook)
+	}
+	if kind == CatalogWorkbookItemUpdate {
+		return s.updateCatalogWorkbookItems(ctx, f, rows, headers, apply)
 	}
 	// Older templates remain readable, but new choice items still require jumlah_opsi.
 	if kind == "items" && (reflect.DeepEqual(rows[0], headers[:7]) || reflect.DeepEqual(rows[0], headers[:8])) {

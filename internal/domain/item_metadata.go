@@ -10,6 +10,13 @@ import (
 
 var measurePattern = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)(?:[eE][+-]?[0-9]+)?$`)
 
+type ItemMetadataUpdate struct {
+	ItemID          string
+	KJ              string
+	Measure         *float64
+	MeasureCategory string
+}
+
 // Categories are chosen by the administrator, never inferred from the numeric measure.
 func NormalizeMeasureCategory(value string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(value)) {
