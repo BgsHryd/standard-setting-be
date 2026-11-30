@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -10,11 +11,46 @@ import (
 	"standard-setting/backend/internal/domain"
 )
 
+func startFollowingRound(t *testing.T, ctx context.Context, s *Service, projectID string, number, revision int) domain.Round {
+	t.Helper()
+	round, err := s.RoundAction(ctx, projectID, "MAT", "start", "MULAI PUTARAN", "pic", number, revision)
+	if err != nil || round.Number != number+1 || round.Status != "active" {
+		t.Fatalf("PIC gagal memulai putaran setelah %d: %+v, %v", number, round, err)
+	}
+	return round
+}
+
 func TestBetweenRoundsUsesFrozenResultsAndPersistentStart(t *testing.T) {
 	ctx, s, st, p := fixture(t, true)
 	fillRound(t, ctx, s, p, 1, 0)
-	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1); err != nil {
-		t.Fatal(err)
+	finalized, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1)
+	if err != nil || finalized.Number != 1 || finalized.Status != "finalized" {
+		t.Fatalf("finalisasi harus mengembalikan hasil putaran yang dikunci: %+v, %v", finalized, err)
+	}
+	if round, err := st.CurrentRound(ctx, p.ID, "MAT"); err == nil {
+		t.Fatalf("putaran berikutnya dibuka tanpa PIC: %+v", round)
+	}
+	waiting, err := s.PanelistForm(ctx, "p1", p.ID, "MAT")
+	if err != nil || waiting.NextRoundNumber != 2 || !waiting.ReadOnly || waiting.AllRoundsDone || waiting.RoundStartRequired ||
+		waiting.RoundReview == nil || waiting.RoundReview.RoundNumber != 1 {
+		t.Fatalf("panelis harus melihat ringkasan selama menunggu: %+v, %v", waiting.Round, err)
+	}
+	if _, err := s.StartPanelistRound(ctx, "p1", 2, 1); err == nil {
+		t.Fatal("panelis memulai putaran yang belum dibuka PIC")
+	}
+	if _, err := s.RoundAction(ctx, p.ID, "MAT", "start", "MULAI PUTARAN", "p1", 1, 1); err == nil {
+		t.Fatal("panelis membuka putaran untuk mapel")
+	}
+	if _, err := s.RoundAction(ctx, p.ID, "MAT", "start", "MULAI PUTARAN", "pic", 1, 2); !errors.Is(err, ErrRevisionConflict) {
+		t.Fatal("revisi finalisasi lama diterima", err)
+	}
+	monitoring, err := s.Monitoring(ctx, p.ID, "MAT")
+	if err != nil || monitoring.Round.Number != 1 || monitoring.NextRoundNumber != 2 || monitoring.CanFinalize || !monitoring.CanRollback {
+		t.Fatalf("status aksi PIC tidak sesuai selama jeda: %+v, %v", monitoring.Round, err)
+	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
+	if _, err := s.RoundAction(ctx, p.ID, "MAT", "start", "MULAI PUTARAN", "pic", 1, 1); !errors.Is(err, ErrRevisionConflict) {
+		t.Fatal("permintaan mulai yang diulang diterima setelah putaran aktif", err)
 	}
 	f, err := s.PanelistForm(ctx, "p1", p.ID, "MAT")
 	if err != nil || !f.RoundStartRequired || f.RoundReview == nil || f.RoundReview.RoundNumber != 1 || len(f.RoundOutcomes) != 1 || len(f.RoundReview.Items) != 3 {
@@ -74,6 +110,7 @@ func TestDiscussionNotesAreVersionedSeparateAndVisibleToPIC(t *testing.T) {
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	note, err := s.SaveDiscussionNote(ctx, "p1", "MAT-001", DiscussionNoteInput{RoundNumber: 2, RoundRevision: 1, Text: "Perlu dibahas bersama PIC"})
 	if err != nil || note.Version != 1 {
 		t.Fatal("note not saved", err)
@@ -107,6 +144,33 @@ func TestDiscussionNotesAreVersionedSeparateAndVisibleToPIC(t *testing.T) {
 	if err != nil || note.Version != 2 || note.Text != "" {
 		t.Fatal("note could not be cleared", err)
 	}
+}
+
+func TestExtendedRoundWaitsForPIC(t *testing.T) {
+	ctx, s, st, p := fixture(t, true)
+	p.PlannedRounds = 1
+	if err := st.SaveProject(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	fillRound(t, ctx, s, p, 1, 0)
+	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1); err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.PanelistForm(ctx, "p1", p.ID, "MAT")
+	if err != nil || !before.AllRoundsDone || before.NextRoundNumber != 0 {
+		t.Fatalf("putaran terakhir tidak selesai: %+v, %v", before.Round, err)
+	}
+	if _, err := s.RoundAction(ctx, p.ID, "MAT", "start", "MULAI PUTARAN", "pic", 1, 1); err == nil {
+		t.Fatal("PIC dapat memulai putaran melebihi rencana")
+	}
+	if _, err := s.ExtendRounds(ctx, "pic", p.Version); err != nil {
+		t.Fatal(err)
+	}
+	after, err := s.PanelistForm(ctx, "p1", p.ID, "MAT")
+	if err != nil || after.AllRoundsDone || !after.ReadOnly || after.NextRoundNumber != 2 || after.Round.Number != 1 {
+		t.Fatalf("perpanjangan rencana harus menunggu PIC: %+v, %v", after.Round, err)
+	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 }
 
 func TestReviewOutcomesUseMatchingImpactAndProtectReadonlyStart(t *testing.T) {
@@ -151,6 +215,7 @@ func TestBetweenRoundsPreservesFirstRoundExistingAnswersAndScopes(t *testing.T) 
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	value := 0
 	if _, err := s.SaveSubmission(ctx, "p1", "A", p.ID, "MAT", 2, "MAT-001", domain.Answer{QuestionType: domain.QuestionTypePG, Value: &value}); err != nil {
 		t.Fatal(err)

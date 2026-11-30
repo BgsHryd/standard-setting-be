@@ -123,6 +123,7 @@ func TestInactiveResponsesDoNotBlockCompletion(t *testing.T) {
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	if _, err := s.SaveSubmission(ctx, "p2", "B", p.ID, "MAT", 2, "MAT-001", domain.Answer{QuestionType: domain.QuestionTypePG, Value: intValue(70)}); err != nil {
 		t.Fatal(err)
 	}

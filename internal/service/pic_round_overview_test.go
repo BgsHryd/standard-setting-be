@@ -110,13 +110,10 @@ func TestPICRoundOverviewIntegrationUsesFrozenSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	active, err := st.CurrentRound(ctx, p.ID, "MAT")
-	if err != nil || active.Number != 2 {
-		t.Fatal("overview changed active round", active, err)
-	}
-	if len(history) != 2 {
+	if len(history) != 1 || history[0].Status != "finalized" {
 		t.Fatal("overview wrote extra rounds", history)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	if _, err = s.RoundAction(ctx, p.ID, "MAT", "rollback", "ROLLBACK PUTARAN", "pic", 2, 1); err != nil {
 		t.Fatal(err)
 	}

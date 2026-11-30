@@ -43,6 +43,7 @@ func TestPanelistPrefillAndRangeUseImmediatelyPreviousSnapshot(t *testing.T) {
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	// Live rows may later differ; inheritance must use the locked snapshot.
 	rows, err := st.ListSubmissions(ctx, p.ID, "MAT", 1, "p1")
 	if err != nil {
@@ -95,6 +96,7 @@ func TestPanelistPrefillAndRangeUseImmediatelyPreviousSnapshot(t *testing.T) {
 	if _, err = s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 2, 1); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 2, 1)
 	form, err = s.PanelistForm(ctx, "p1", p.ID, "MAT")
 	if err != nil || form.Round.Number != 3 || form.PreviousRound == nil || *form.PreviousRound != 2 {
 		t.Fatal("wrong previous round", form, err)

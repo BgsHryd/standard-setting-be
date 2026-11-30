@@ -175,6 +175,7 @@ func TestMonitoringUsesCompleteRealResponsesAndHistory(t *testing.T) {
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	form, err := s.PanelistForm(ctx, "p1", p.ID, "MAT")
 	if err != nil || form.Round.Number != 2 || len(form.Submissions) != 0 || len(form.PreviousSubmissions) != 3 || form.PreviousRound == nil || *form.PreviousRound != 1 {
 		t.Fatalf("wrong new form/history: %+v %v", form, err)
@@ -318,6 +319,7 @@ func TestCompletionSnapshotsOnlyLastFinalizedRound(t *testing.T) {
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic"); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	fillRound(t, ctx, s, p, 2, 10)
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic"); err != nil {
 		t.Fatal(err)
@@ -344,6 +346,7 @@ func TestFinalizeRollbackThenFinalizeReusesRoundWithoutDuplicate(t *testing.T) {
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "rollback", "ROLLBACK PUTARAN", "pic", 2, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -361,6 +364,7 @@ func TestFinalizeRollbackThenFinalizeReusesRoundWithoutDuplicate(t *testing.T) {
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 2); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 2)
 	rounds, err := st.ListRounds(ctx, p.ID, "MAT")
 	if err != nil || len(rounds) != 2 || len(rounds[0].Snapshots) != 2 {
 		t.Fatalf("duplicate round or missing revisions: %+v %v", rounds, err)

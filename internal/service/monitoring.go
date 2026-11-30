@@ -55,6 +55,7 @@ type Monitoring struct {
 	TotalItems           int                         `json:"totalItems"`
 	CanFinalize          bool                        `json:"canFinalize"`
 	CanRollback          bool                        `json:"canRollback"`
+	NextRoundNumber      int                         `json:"nextRoundNumber,omitempty"`
 	Excluded             []MonitoringExclusion       `json:"excluded"`
 	Notes                []MonitoringNote            `json:"notes"`
 }
@@ -331,7 +332,10 @@ func (s *Service) monitoringRound(ctx context.Context, projectID, subjectCode st
 		}
 	}
 	result.CanFinalize = submitted && !(p.SimulationEnabled && subject.PracticeStatus == "open") && ready && p.Status == domain.ProjectActive && round.Status == "active"
-	result.CanRollback = p.Status == domain.ProjectActive && subject.FinalNBK == nil && !(p.SimulationEnabled && subject.PracticeStatus == "open") && ((round.Number > 1 && round.Status == "active") || (p.PlannedRounds > 0 && round.Status == "finalized"))
+	result.CanRollback = p.Status == domain.ProjectActive && subject.FinalNBK == nil && !(p.SimulationEnabled && subject.PracticeStatus == "open") && ((round.Number > 1 && round.Status == "active") || round.Status == "finalized")
+	if requested == 0 {
+		result.NextRoundNumber = nextRoundNumber(p, subject, round)
+	}
 	return result, nil
 }
 

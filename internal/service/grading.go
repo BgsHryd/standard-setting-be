@@ -68,6 +68,15 @@ func (s *Service) openRound(ctx context.Context, projectID, subjectCode string, 
 	return round, s.store.SaveRound(ctx, round)
 }
 
+func nextRoundNumber(p domain.Project, subject domain.ProjectSubject, round domain.Round) int {
+	if p.Status != domain.ProjectActive || round.Status != "finalized" || subject.FinalNBK != nil ||
+		(p.SimulationEnabled && subject.PracticeStatus == "open") ||
+		(p.PlannedRounds > 0 && round.Number >= p.PlannedRounds) {
+		return 0
+	}
+	return round.Number + 1
+}
+
 func (s *Service) completeResponses(ctx context.Context, p domain.Project, subject domain.ProjectSubject, number int) ([]domain.Submission, []domain.Item, error) {
 	users, err := s.store.ListUsers(ctx, p.ID)
 	if err != nil {
@@ -158,8 +167,7 @@ func (s *Service) RoundAction(ctx context.Context, projectID, subjectCode, actio
 			return errors.New("latihan masih dibuka atau NBK sudah dikunci")
 		}
 		current, err := s.store.CurrentRound(tx, projectID, subjectCode)
-		reopenLast := false
-		if errors.Is(err, mongo.ErrNoDocuments) && action == "rollback" {
+		if errors.Is(err, mongo.ErrNoDocuments) && (action == "rollback" || action == "start") {
 			history, e := s.store.ListRounds(tx, projectID, subjectCode)
 			if e != nil {
 				return e
@@ -167,10 +175,9 @@ func (s *Service) RoundAction(ctx context.Context, projectID, subjectCode, actio
 			for _, r := range history {
 				if r.Status == "finalized" && r.Number > current.Number {
 					current = r
-					reopenLast = true
 				}
 			}
-			if reopenLast {
+			if current.Status == "finalized" {
 				err = nil
 			}
 		}
@@ -207,9 +214,18 @@ func (s *Service) RoundAction(ctx context.Context, projectID, subjectCode, actio
 				return err
 			}
 			result = current
-			if p.PlannedRounds == 0 || current.Number < p.PlannedRounds {
-				result, err = s.openRound(tx, projectID, subjectCode, current.Number+1)
+		case "start":
+			if confirmation != "MULAI PUTARAN" {
+				return errors.New("konfirmasi mulai putaran tidak sesuai")
 			}
+			if len(expected) < 2 || expected[1] < 1 {
+				return ErrRevisionConflict
+			}
+			next := nextRoundNumber(p, subject, current)
+			if next == 0 {
+				return errors.New("tidak ada putaran berikutnya yang dapat dimulai")
+			}
+			result, err = s.openRound(tx, projectID, subjectCode, next)
 			if err != nil {
 				return err
 			}
@@ -217,7 +233,7 @@ func (s *Service) RoundAction(ctx context.Context, projectID, subjectCode, actio
 			if confirmation != "ROLLBACK PUTARAN" {
 				return errors.New("konfirmasi rollback tidak sesuai")
 			}
-			if reopenLast {
+			if current.Status == "finalized" {
 				result, err = s.openRound(tx, projectID, subjectCode, current.Number)
 				if err != nil {
 					return err
@@ -290,6 +306,7 @@ type PanelistForm struct {
 	DiscussionNotes      []domain.DiscussionNote                          `json:"discussionNotes"`
 	SubmittedAt          *time.Time                                       `json:"submittedAt"`
 	AllRoundsDone        bool                                             `json:"allRoundsDone"`
+	NextRoundNumber      int                                              `json:"nextRoundNumber,omitempty"`
 	Project              domain.Project                                   `json:"project"`
 	Subject              domain.ProjectSubject                            `json:"subject"`
 	Round                domain.Round                                     `json:"round"`
@@ -377,8 +394,9 @@ func (s *Service) PanelistForm(ctx context.Context, userID, projectID, subjectCo
 	if receipt != nil {
 		submittedAt = receipt.SubmittedAt
 	}
-	allDone := round.Status != "active"
-	readOnly := !domain.ProjectWritable(p, time.Now().UTC()) || roundExcluded(round, userID) || allDone || submittedAt != nil || (p.SimulationEnabled && subject.PracticeStatus == "open") || subject.FinalNBK != nil
+	nextRound := nextRoundNumber(p, subject, round)
+	allDone := round.Status != "active" && nextRound == 0
+	readOnly := !domain.ProjectWritable(p, time.Now().UTC()) || roundExcluded(round, userID) || round.Status != "active" || submittedAt != nil || (p.SimulationEnabled && subject.PracticeStatus == "open") || subject.FinalNBK != nil
 	message := ""
 	if !domain.ProjectWritable(p, time.Now().UTC()) {
 		message = ErrPeriodClosed.Error()
@@ -419,7 +437,7 @@ func (s *Service) PanelistForm(ctx context.Context, userID, projectID, subjectCo
 		ReviewRangeThreshold: questionConfig.ReviewRangeThreshold, ShowExamples: questionConfig.ShowExamples,
 		QuestionInstructions: questionConfig.Instructions, RoundReview: review, RoundOutcomes: outcomes,
 		RoundStartRequired: startRequired, RoundStartedAt: startedAt, DiscussionNotes: discussionNotes,
-		SubmittedAt: submittedAt, AllRoundsDone: allDone, Project: p, Subject: subject, Round: publicRound(round),
+		SubmittedAt: submittedAt, AllRoundsDone: allDone, NextRoundNumber: nextRound, Project: p, Subject: subject, Round: publicRound(round),
 		Items: ordered, Submissions: rows, History: history, PreviousSubmissions: previous,
 		PreviousRound: previousRound, ReadOnly: readOnly, Feedback: feedback, PeriodMessage: message,
 	}, nil

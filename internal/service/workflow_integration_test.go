@@ -185,6 +185,7 @@ func TestWorkflowRejectsStaleReceiptsAndAllowsUntimedPractice(t *testing.T) {
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "rollback", "ROLLBACK PUTARAN", "pic", 2, 1); err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"go.mongodb.org/mongo-driver/mongo"
 	"standard-setting/backend/internal/domain"
 	"strings"
 	"time"
@@ -237,30 +236,6 @@ func (s *Service) ExtendRounds(ctx context.Context, actor string, version int) (
 			return err
 		}
 		p.PlannedRounds++
-		for _, v := range p.Subjects {
-			_, err := s.store.CurrentRound(tx, p.ID, v.Code)
-			if err == nil {
-				continue
-			}
-			if !errors.Is(err, mongo.ErrNoDocuments) {
-				return err
-			}
-			rounds, err := s.store.ListRounds(tx, p.ID, v.Code)
-			if err != nil {
-				return err
-			}
-			last := 0
-			for _, r := range rounds {
-				if r.Status == "finalized" && r.Number > last {
-					last = r.Number
-				}
-			}
-			if last > 0 && last < p.PlannedRounds {
-				if _, err = s.openRound(tx, p.ID, v.Code, last+1); err != nil {
-					return err
-				}
-			}
-		}
 		p.Version++
 		p.UpdatedAt = time.Now().UTC()
 		if err = s.store.SaveProject(tx, p); err != nil {

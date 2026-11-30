@@ -83,7 +83,7 @@ func TestRoundExclusionIsLocalAndPreservesResponses(t *testing.T) {
 	if _, err = s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1); err != nil {
 		t.Fatal(err)
 	}
-	current, _ := st.CurrentRound(ctx, p.ID, "MAT")
+	current := startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	if len(current.ExcludedPanelists) != 0 {
 		t.Fatal("exclusion leaked to next round")
 	}
@@ -99,6 +99,7 @@ func TestRollbackPreservesSavedResponsesAndRejectsStaleQueue(t *testing.T) {
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "rollback", "ROLLBACK PUTARAN", "pic", 2, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -175,6 +176,7 @@ func TestPanelistPayloadDoesNotDiscloseFrozenResponses(t *testing.T) {
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	f, err := s.PanelistForm(ctx, "p1", p.ID, "MAT")
 	if err != nil {
 		t.Fatal(err)
@@ -219,6 +221,7 @@ func TestReopenedLaterRoundRejectsQueueFromBeforeRollback(t *testing.T) {
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 1); err != nil {
 		t.Fatal(err)
 	}
+	startFollowingRound(t, ctx, s, p.ID, 1, 1)
 	if _, err := s.RoundAction(ctx, p.ID, "MAT", "rollback", "ROLLBACK PUTARAN", "pic", 2, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -230,14 +233,14 @@ func TestReopenedLaterRoundRejectsQueueFromBeforeRollback(t *testing.T) {
 			}
 		}
 	}
-	reopened, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 2)
-	if err != nil {
+	if _, err := s.RoundAction(ctx, p.ID, "MAT", "finalize", "FINALISASI PUTARAN", "pic", 1, 2); err != nil {
 		t.Fatal(err)
 	}
+	reopened := startFollowingRound(t, ctx, s, p.ID, 1, 2)
 	if domain.RoundRevision(reopened) != 2 {
 		t.Fatalf("later round reused old authorization revision: %+v", reopened)
 	}
-	_, err = s.SaveSubmissionWithOptions(ctx, "p1", "", p.ID, "MAT", 2, "MAT-001", domain.Answer{QuestionType: domain.QuestionTypePG, Value: intValue(65)}, SubmissionOptions{RoundRevision: 1, Version: 0, IdempotencyKey: "queued-before-rollback"})
+	_, err := s.SaveSubmissionWithOptions(ctx, "p1", "", p.ID, "MAT", 2, "MAT-001", domain.Answer{QuestionType: domain.QuestionTypePG, Value: intValue(65)}, SubmissionOptions{RoundRevision: 1, Version: 0, IdempotencyKey: "queued-before-rollback"})
 	if !errors.Is(err, ErrRevisionConflict) {
 		t.Fatalf("old later-round queue accepted: %v", err)
 	}
