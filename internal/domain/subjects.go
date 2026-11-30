@@ -2,14 +2,33 @@ package domain
 
 import "strings"
 
+type SubjectKind string
+
+const (
+	SubjectGeneral SubjectKind = "umum"
+	SubjectSpecial SubjectKind = "khusus"
+)
+
+func ParseSubjectKind(value string) (SubjectKind, bool) {
+	switch SubjectKind(strings.ToLower(strings.TrimSpace(value))) {
+	case SubjectGeneral:
+		return SubjectGeneral, true
+	case "", SubjectSpecial:
+		return SubjectSpecial, true
+	default:
+		return "", false
+	}
+}
+
 type Subject struct {
-	Code           string `json:"code" bson:"_id"`
-	Name           string `json:"name" bson:"name"`
-	NormalizedName string `json:"-" bson:"normalizedName"`
-	Total          int    `json:"total" bson:"-"`
-	Available      int    `json:"available" bson:"-"`
-	Allocated      int    `json:"allocated" bson:"-"`
-	Tested         int    `json:"tested" bson:"-"`
+	Code           string      `json:"code" bson:"_id"`
+	Name           string      `json:"name" bson:"name"`
+	NormalizedName string      `json:"-" bson:"normalizedName"`
+	Kind           SubjectKind `json:"kind" bson:"kind,omitempty"`
+	Total          int         `json:"total" bson:"-"`
+	Available      int         `json:"available" bson:"-"`
+	Allocated      int         `json:"allocated" bson:"-"`
+	Tested         int         `json:"tested" bson:"-"`
 }
 
 func NormalizeSubjectName(s string) string {

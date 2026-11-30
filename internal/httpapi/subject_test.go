@@ -21,14 +21,16 @@ func (st *subjectInputStore) CreateSubject(_ context.Context, subject domain.Sub
 }
 func TestCreateSubjectAcceptsManualCodeAndValidatesPayload(t *testing.T) {
 	for _, tc := range []struct {
-		name, body, code string
-		status           int
+		name, body, code, kind string
+		status                 int
 	}{
-		{"custom", `{"name":"Sejarah","kode_mapel":"sej"}`, "SEJ", 200},
-		{"alias", `{"name":"Geografi","code":"geo"}`, "GEO", 200},
-		{"missing", `{"name":"Sejarah"}`, "", 422},
-		{"invalid", `{"name":"Sejarah","kode_mapel":"12 !"}`, "", 422},
-		{"conflicting aliases", `{"name":"Sejarah","kode_mapel":"SEJ","code":"IPA"}`, "", 422},
+		{"custom", `{"name":"Sejarah","kode_mapel":"sej"}`, "SEJ", "khusus", 200},
+		{"umum", `{"name":"Pengetahuan Umum","kode_mapel":"PU","kind":"umum"}`, "PU", "umum", 200},
+		{"invalid kind", `{"name":"Sejarah","kode_mapel":"SEJ","kind":"lain"}`, "", "", 422},
+		{"alias", `{"name":"Geografi","code":"geo"}`, "GEO", "khusus", 200},
+		{"missing", `{"name":"Sejarah"}`, "", "", 422},
+		{"invalid", `{"name":"Sejarah","kode_mapel":"12 !"}`, "", "", 422},
+		{"conflicting aliases", `{"name":"Sejarah","kode_mapel":"SEJ","code":"IPA"}`, "", "", 422},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			st := &subjectInputStore{}
@@ -44,6 +46,11 @@ func TestCreateSubjectAcceptsManualCodeAndValidatesPayload(t *testing.T) {
 			defer res.Body.Close()
 			if res.StatusCode != tc.status || st.created.Code != tc.code {
 				t.Fatalf("status%d code%q", res.StatusCode, st.created.Code)
+			}
+			buf := make([]byte, 1024)
+			n, _ := res.Body.Read(buf)
+			if tc.kind != "" && !strings.Contains(string(buf[:n]), `"kind":"`+tc.kind+`"`) {
+				t.Fatalf("missing subject kind in %s", buf[:n])
 			}
 		})
 	}

@@ -22,6 +22,7 @@ func (h *Handler) createSubject(c *fiber.Ctx) error {
 		Name      string `json:"name"`
 		Code      string `json:"code"`
 		KodeMapel string `json:"kode_mapel"`
+		Kind      string `json:"kind"`
 	}
 	if err := c.BodyParser(&input); err != nil {
 		return errorResponse(c, 422, "nama mata pelajaran tidak valid")
@@ -33,7 +34,7 @@ func (h *Handler) createSubject(c *fiber.Ctx) error {
 	if code == "" {
 		code = input.Code
 	}
-	data, err := h.service.CreateSubject(c.UserContext(), input.Name, code)
+	data, err := h.service.CreateSubjectWithKind(c.UserContext(), input.Name, code, input.Kind)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidSubject) {
 			return errorResponse(c, 422, err.Error())

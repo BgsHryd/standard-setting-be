@@ -39,6 +39,19 @@ func itemStructure(p domain.Project) map[string][]string {
 	}
 	return r
 }
+
+func subjectCatalogByCode(catalog []domain.Subject) map[string]domain.Subject {
+	byCode := make(map[string]domain.Subject, len(catalog))
+	for _, subject := range catalog {
+		byCode[subject.Code] = subject
+	}
+	return byCode
+}
+
+func canAllocateSubject(catalog map[string]domain.Subject, source, destination string) bool {
+	return source == destination || catalog[source].Kind == domain.SubjectGeneral
+}
+
 func (s *Service) SaveProject(ctx context.Context, input domain.Project, userID string) (domain.Project, error) {
 	var result domain.Project
 	err := s.store.WithTransaction(ctx, func(tx context.Context) error {
@@ -158,10 +171,7 @@ func (s *Service) SaveProject(ctx context.Context, input domain.Project, userID 
 		if err != nil {
 			return err
 		}
-		byCode := map[string]domain.Subject{}
-		for _, v := range catalog {
-			byCode[v.Code] = v
-		}
+		byCode := subjectCatalogByCode(catalog)
 		rawScaleChanged := old.ID != "" && (projectRoundingPolicy(old) == domain.NearestRawPoint) != (projectRoundingPolicy(p) == domain.NearestRawPoint)
 		if rawScaleChanged && old.Status != domain.ProjectDraft {
 			return errors.New("skala pembulatan hanya dapat diubah saat Draft")
@@ -298,7 +308,7 @@ func (s *Service) SaveProject(ctx context.Context, input domain.Project, userID 
 				if err != nil {
 					return fmt.Errorf("ID butir %s tidak ditemukan", id)
 				}
-				if item.SubjectCode != sub.Code {
+				if !canAllocateSubject(byCode, item.SubjectCode, sub.Code) {
 					return fmt.Errorf("ID butir %s tidak sesuai mata pelajaran", id)
 				}
 				selected = append(selected, id)
@@ -356,6 +366,9 @@ func (s *Service) ListSubjects(ctx context.Context) ([]domain.Subject, error) {
 		return nil, err
 	}
 	for i := range subjects {
+		if subjects[i].Kind == "" {
+			subjects[i].Kind = domain.SubjectSpecial
+		}
 		for _, item := range items {
 			if item.SubjectCode != subjects[i].Code {
 				continue
@@ -378,6 +391,10 @@ var ErrInvalidSubject = errors.New("mata pelajaran tidak valid")
 var subjectCodePattern = regexp.MustCompile(`^[A-Z][A-Z0-9_-]{1,19}$`)
 
 func (s *Service) CreateSubject(ctx context.Context, name, code string) (domain.Subject, error) {
+	return s.CreateSubjectWithKind(ctx, name, code, "")
+}
+
+func (s *Service) CreateSubjectWithKind(ctx context.Context, name, code, kind string) (domain.Subject, error) {
 	code = strings.ToUpper(strings.TrimSpace(code))
 	if !subjectCodePattern.MatchString(code) {
 		return domain.Subject{}, fmt.Errorf("%w: kode mapel wajib 2–20 huruf/angka, boleh - atau _, dan diawali huruf", ErrInvalidSubject)
@@ -386,6 +403,10 @@ func (s *Service) CreateSubject(ctx context.Context, name, code string) (domain.
 	if len([]rune(name)) < 2 || len([]rune(name)) > 100 {
 		return domain.Subject{}, fmt.Errorf("%w: nama mata pelajaran harus 2–100 karakter", ErrInvalidSubject)
 	}
-	sub := domain.Subject{Code: code, Name: name, NormalizedName: domain.NormalizeSubjectName(name)}
+	subjectKind, valid := domain.ParseSubjectKind(kind)
+	if !valid {
+		return domain.Subject{}, fmt.Errorf("%w: jenis mapel harus Umum atau Khusus", ErrInvalidSubject)
+	}
+	sub := domain.Subject{Code: code, Name: name, NormalizedName: domain.NormalizeSubjectName(name), Kind: subjectKind}
 	return sub, s.store.CreateSubject(ctx, sub)
 }

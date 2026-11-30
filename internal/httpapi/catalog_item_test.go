@@ -22,6 +22,29 @@ type catalogMetadataStore struct {
 	touched  []string
 }
 
+func TestBulkDeleteCatalogItemsRequiresSuperadmin(t *testing.T) {
+	for _, role := range []domain.Role{domain.RoleAdminSuper, domain.RoleAdmin, domain.RolePICMapel, domain.RolePanelist} {
+		t.Run(string(role), func(t *testing.T) {
+			app, _, session := roleApp(t, role, false)
+			req := httptest.NewRequest("DELETE", "/api/v1/items", strings.NewReader(`{"itemIds":["MAT-001"]}`))
+			req.Header.Set("Content-Type", "application/json")
+			attachTestSession(req, session)
+			res, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			want := 403
+			if role == domain.RoleAdminSuper {
+				want = 503 // The authenticated route is available, but the fixture has no business service.
+			}
+			if res.StatusCode != want {
+				t.Fatalf("status %d, want %d", res.StatusCode, want)
+			}
+		})
+	}
+}
+
 func (st *catalogMetadataStore) ListProjects(context.Context) ([]domain.Project, error) {
 	return st.projects, nil
 }

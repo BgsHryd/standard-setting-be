@@ -246,8 +246,8 @@ func (s *Service) ImportWorkbook(ctx context.Context, id string, step int, data 
 					problem(rowNo, "id_butir", itemID, "ID butir ganda dalam file")
 				}
 				seen[itemID] = true
-				if exists && findErr == nil && item.SubjectCode != sub.Code {
-					problem(rowNo, "id_butir", itemID, "butir bukan milik mata pelajaran ini")
+				if exists && findErr == nil && !canAllocateSubject(byCode, item.SubjectCode, sub.Code) {
+					problem(rowNo, "id_butir", itemID, "butir harus berasal dari mapel tujuan atau mapel Umum")
 				}
 				if findErr == nil && (item.UsageStatus == domain.ItemTested || item.ReadOnly) {
 					problem(rowNo, "id_butir", itemID, "butir sudah diuji atau terkunci")

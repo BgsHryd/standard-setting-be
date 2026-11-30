@@ -252,9 +252,6 @@ func (s *Service) SaveSubmissionWithOptions(ctx context.Context, userID, name, p
 		if err != nil {
 			return err
 		}
-		if item.SubjectCode != subjectCode {
-			return errors.New("ID butir tidak tersedia")
-		}
 		if err = preparePanelistAnswer(item, &answer); err != nil {
 			return err
 		}

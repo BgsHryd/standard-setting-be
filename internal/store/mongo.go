@@ -194,9 +194,6 @@ func (m *Mongo) DeleteProject(ctx context.Context, id string) error {
 
 func (m *Mongo) ListItems(ctx context.Context, subjectCode, projectID string, onlyAvailable bool) ([]domain.Item, error) {
 	filter := bson.M{}
-	if subjectCode != "" {
-		filter["subjectCode"] = subjectCode
-	}
 	if projectID != "" {
 		project, err := m.GetProject(ctx, projectID)
 		if err != nil {
@@ -204,9 +201,13 @@ func (m *Mongo) ListItems(ctx context.Context, subjectCode, projectID string, on
 		}
 		ids := []string{}
 		for _, subject := range project.Subjects {
-			ids = append(ids, subject.ItemIDs...)
+			if subjectCode == "" || subject.Code == subjectCode {
+				ids = append(ids, subject.ItemIDs...)
+			}
 		}
 		filter["_id"] = bson.M{"$in": ids}
+	} else if subjectCode != "" {
+		filter["subjectCode"] = subjectCode
 	}
 	if onlyAvailable {
 		filter["usageStatus"] = domain.ItemAvailable

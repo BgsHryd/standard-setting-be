@@ -121,9 +121,6 @@ func (s *Service) completeResponses(ctx context.Context, p domain.Project, subje
 		if err != nil {
 			return nil, nil, err
 		}
-		if item.SubjectCode != subject.Code {
-			return nil, nil, errors.New("alokasi butir tidak sesuai proyek")
-		}
 		items = append(items, item)
 		for _, user := range panelists {
 			row, exists := byKey[user.ID+"\x00"+itemID]
@@ -578,7 +575,19 @@ func (s *Service) ItemResult(ctx context.Context, id string) (ItemResultDetail, 
 		result.Warning = "Snapshot putaran final belum tersedia untuk data historis ini."
 		return result, nil
 	}
-	rows, err := s.store.ListSubmissions(ctx, item.ProjectID, item.SubjectCode, item.FinalResult.RoundNumber, "")
+	// The bank subject remains the item's origin. Responses belong to the project assignment.
+	subjectCode := item.SubjectCode
+	project, err := s.store.GetProject(ctx, item.ProjectID)
+	if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
+		return ItemResultDetail{}, err
+	}
+	for _, subject := range project.Subjects {
+		if contains(subject.ItemIDs, id) {
+			subjectCode = subject.Code
+			break
+		}
+	}
+	rows, err := s.store.ListSubmissions(ctx, item.ProjectID, subjectCode, item.FinalResult.RoundNumber, "")
 	if err != nil {
 		return ItemResultDetail{}, err
 	}
@@ -588,7 +597,7 @@ func (s *Service) ItemResult(ctx context.Context, id string) (ItemResultDetail, 
 	}
 	active := map[string]bool{}
 	for _, u := range users {
-		if u.Active && !u.Removed && u.Role == domain.RolePanelist && u.SubjectCode == item.SubjectCode {
+		if u.Active && !u.Removed && u.Role == domain.RolePanelist && u.SubjectCode == subjectCode {
 			active[u.ID] = true
 		}
 	}

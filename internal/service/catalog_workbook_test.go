@@ -115,6 +115,9 @@ func TestCatalogWorkbookSubjectsNormalizeAndRejectDuplicateCodeOrName(t *testing
 	if err != nil || !result.Applied || len(st.subjects) != 2 || st.subjects[1].Code != "SEJ" || st.subjects[1].Name != "Sejarah Dunia" || st.subjects[1].NormalizedName != "sejarah dunia" {
 		t.Fatalf("normalization: %+v %v", result, err)
 	}
+	if st.subjects[1].Kind != "khusus" {
+		t.Fatal("mapel dari template lama harus berjenis Khusus")
+	}
 	invalid := catalogWorkbook(t, "subjects",
 		[]any{"BIO", "Biologi"}, []any{"bio", "Biologi lain"},
 		[]any{"XX", "biologi"}, []any{"mat", "Matematika Baru"},
@@ -123,6 +126,23 @@ func TestCatalogWorkbookSubjectsNormalizeAndRejectDuplicateCodeOrName(t *testing
 	result, err = s.ImportCatalogWorkbook(ctx, "subjects", invalid, true)
 	if err != nil || result.Valid || len(result.Errors) < 6 || len(st.subjects) != 2 {
 		t.Fatalf("duplicate subjects accepted: %+v %v", result, err)
+	}
+}
+
+func TestCatalogWorkbookImportsGeneralSubject(t *testing.T) {
+	ctx := context.Background()
+	st := &catalogImportMemory{}
+	s := New(st, nil, "")
+	f := excelize.NewFile()
+	defer f.Close()
+	f.SetSheetName("Sheet1", "Data")
+	headers := []string{"kode_mapel", "mata_pelajaran", "jenis_mapel"}
+	row := []string{"PU", "Pengetahuan Umum", "Umum"}
+	f.SetSheetRow("Data", "A1", &headers)
+	f.SetSheetRow("Data", "A2", &row)
+	result, err := s.ImportCatalogWorkbook(ctx, "subjects", workbookBytes(t, f), true)
+	if err != nil || !result.Applied || len(st.subjects) != 1 || st.subjects[0].Kind != "umum" {
+		t.Fatalf("impor mapel Umum: %+v, %v", result, err)
 	}
 }
 

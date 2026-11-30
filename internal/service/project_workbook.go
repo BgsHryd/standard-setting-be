@@ -69,7 +69,7 @@ func (s *Service) ProjectWorkbookTemplate(ctx context.Context) ([]byte, error) {
 		"Proyek: tepat satu baris. Tanggal teks YYYY-MM-DD, termasuk hari selesai, zona waktu Asia/Jakarta.",
 		"Biarkan kolom pembulatan kosong. Cut score dibulatkan ke poin terdekat sebelum dikonversi ke persen. Kumpulkan kontak: true atau false.",
 		"Mapel: satu baris per nama/kode dari Referensi mapel. Definisi kandidat opsional, maksimal 8000 karakter; dapat diisi PIC mapel.",
-		"Butir: satu baris per ID butir tersedia di bank soal. Butir dialokasikan setelah seluruh validasi lolos.",
+		"Butir: isi mata_pelajaran dengan mapel tujuan. ID butir dapat berasal dari mapel tujuan atau mapel Umum. Setiap ID butir hanya boleh dicantumkan sekali.",
 		"Personel: tepat satu pic_mapel dan 1–1000 panelis per mapel. Isi nama setiap personel.",
 		"Username opsional, unik 3–80 karakter huruf kecil/angka/titik/garis bawah/tanda hubung. Kosong = otomatis.",
 		"Password awal mengikuti konfigurasi server. Pengguna wajib mengganti password saat pertama masuk.",
@@ -237,6 +237,7 @@ func (s *Service) ImportProjectWorkbook(ctx context.Context, data []byte, apply 
 		if err != nil {
 			return err
 		}
+		byCode := subjectCatalogByCode(catalog)
 		lookup := func(value string) (domain.Subject, bool) {
 			var found domain.Subject
 			matches := 0
@@ -296,8 +297,8 @@ func (s *Service) ImportProjectWorkbook(ctx context.Context, data []byte, apply 
 				err = findErr
 				return
 			} else {
-				if ok && item.SubjectCode != p.Subjects[idx].Code {
-					problem("Butir", n, "id_butir", id, "butir bukan milik mata pelajaran ini")
+				if ok && !canAllocateSubject(byCode, item.SubjectCode, p.Subjects[idx].Code) {
+					problem("Butir", n, "id_butir", id, "butir harus berasal dari mapel tujuan atau mapel Umum")
 				}
 				if (item.UsageStatus != domain.ItemAvailable && item.UsageStatus != domain.ItemAllocated) || item.ReadOnly {
 					problem("Butir", n, "id_butir", id, "butir sudah diuji atau terkunci")

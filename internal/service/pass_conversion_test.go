@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"math"
 	"os"
@@ -11,6 +12,45 @@ import (
 	"github.com/xuri/excelize/v2"
 	"standard-setting/backend/internal/domain"
 )
+
+func TestPassConversionTemplateMatchesUpload(t *testing.T) {
+	st := &wrightMemoryStore{project: domain.Project{ID: "p"}}
+	s := New(st, nil, "")
+	for _, status := range []domain.ProjectStatus{domain.ProjectDraft, domain.ProjectActive, domain.ProjectCompleted} {
+		st.project.Status = status
+		data, err := s.Template(context.Background(), st.project.ID, 6)
+		if err != nil {
+			t.Fatal(status, err)
+		}
+		book, err := excelize.OpenReader(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sheets := book.GetSheetList(); !slices.Equal(sheets, []string{"Sheet1"}) {
+			book.Close()
+			t.Fatal("template harus mempunyai satu lembar:", sheets)
+		}
+		rows, err := book.GetRows("Sheet1")
+		if err != nil || len(rows) != 1 || !slices.Equal(rows[0], passConversionHeaders) {
+			book.Close()
+			t.Fatal("template harus hanya berisi header:", rows, err)
+		}
+		row := []any{"MAT", 54, 44.5}
+		if err := book.SetSheetRow("Sheet1", "A2", &row); err != nil {
+			book.Close()
+			t.Fatal(err)
+		}
+		filled, err := book.WriteToBuffer()
+		book.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		conversion, err := parsePassConversion(filled.Bytes())
+		if err != nil || conversion.Percentages["MAT"]["54"] != 44.5 {
+			t.Fatal("template terisi harus diterima oleh parser:", conversion, err)
+		}
+	}
+}
 
 func passConversionWorkbook(t *testing.T, rows ...[]any) []byte {
 	t.Helper()

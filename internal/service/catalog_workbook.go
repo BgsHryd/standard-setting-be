@@ -18,6 +18,7 @@ type CatalogWorkbookRow struct {
 	Row             int                 `json:"row"`
 	Code            string              `json:"code"`
 	Name            string              `json:"name"`
+	Kind            domain.SubjectKind  `json:"kind,omitempty"`
 	ItemID          string              `json:"itemId,omitempty"`
 	QuestionType    domain.QuestionType `json:"questionType,omitempty"`
 	MaxScore        int                 `json:"maxScore,omitempty"`
@@ -40,7 +41,7 @@ type CatalogWorkbookPreview struct {
 func catalogHeaders(kind string) ([]string, error) {
 	switch kind {
 	case "subjects":
-		return []string{"kode_mapel", "mata_pelajaran"}, nil
+		return []string{"kode_mapel", "mata_pelajaran", "jenis_mapel"}, nil
 	case "items":
 		return []string{"id_butir", "kode_mapel", "bentuk_soal", "skor_maksimum", "kj", "measure", "rubrik", "kategori_measure", "jumlah_opsi"}, nil
 	default:
@@ -76,7 +77,10 @@ func (s *Service) CatalogWorkbookTemplate(ctx context.Context, kind string) ([]b
 		"Jangan gunakan formula, macro, atau tautan eksternal. Format sel teks menjaga ID seperti 001 tetap utuh.",
 	}
 	if kind == "subjects" {
-		guide = append(guide, "Mata pelajaran: nama 2–100 karakter, unik tanpa membedakan huruf besar/kecil atau spasi berulang.")
+		guide = append(guide,
+			"Mata pelajaran: nama 2–100 karakter, unik tanpa membedakan huruf besar/kecil atau spasi berulang.",
+			"jenis_mapel: Umum atau Khusus. Sel kosong dan template lama dianggap Khusus.",
+		)
 	} else {
 		guide = append(guide,
 			"kode_mapel harus sudah terdaftar; lihat sheet Referensi mapel. ID butir wajib dan maksimal 200 karakter.",
@@ -138,6 +142,9 @@ func (s *Service) ImportCatalogWorkbook(ctx context.Context, kind string, data [
 	if kind == "items" && (reflect.DeepEqual(rows[0], headers[:7]) || reflect.DeepEqual(rows[0], headers[:8])) {
 		headers = headers[:len(rows[0])]
 	}
+	if kind == "subjects" && reflect.DeepEqual(rows[0], headers[:2]) {
+		headers = headers[:2]
+	}
 	err = s.store.WithTransaction(ctx, func(tx context.Context) error {
 		result = CatalogWorkbookPreview{Rows: []CatalogWorkbookRow{}, Errors: []WorkbookError{}}
 		problem := func(row int, column, value, message string) {
@@ -185,6 +192,10 @@ func (s *Service) ImportCatalogWorkbook(ctx context.Context, kind string, data [
 				code := strings.ToUpper(cell(row, 0))
 				name := strings.Join(strings.Fields(cell(row, 1)), " ")
 				normalized := domain.NormalizeSubjectName(name)
+				subjectKind, valid := domain.ParseSubjectKind(cell(row, 2))
+				if !valid {
+					problem(n+1, "jenis_mapel", cell(row, 2), "jenis mapel harus Umum atau Khusus")
+				}
 				if !subjectCodePattern.MatchString(code) {
 					problem(n+1, "kode_mapel", code, "kode wajib 2–20 huruf/angka, boleh - atau _, diawali huruf")
 				}
@@ -198,8 +209,8 @@ func (s *Service) ImportCatalogWorkbook(ctx context.Context, kind string, data [
 					problem(n+1, "mata_pelajaran", name, "nama mata pelajaran sudah ada di database atau ganda dalam file")
 				}
 				seenCodes[code], seenNames[normalized] = true, true
-				subjects = append(subjects, domain.Subject{Code: code, Name: name, NormalizedName: normalized})
-				result.Rows = append(result.Rows, CatalogWorkbookRow{Row: n + 1, Code: code, Name: name})
+				subjects = append(subjects, domain.Subject{Code: code, Name: name, NormalizedName: normalized, Kind: subjectKind})
+				result.Rows = append(result.Rows, CatalogWorkbookRow{Row: n + 1, Code: code, Name: name, Kind: subjectKind})
 				continue
 			}
 			id, code := cell(row, 0), strings.ToUpper(cell(row, 1))

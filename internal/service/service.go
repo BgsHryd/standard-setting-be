@@ -93,6 +93,11 @@ func (s *Service) ActivateProject(ctx context.Context, id string) (domain.Projec
 		if err != nil {
 			return err
 		}
+		catalog, err := s.store.ListSubjects(tx)
+		if err != nil {
+			return err
+		}
+		byCode := subjectCatalogByCode(catalog)
 		for i := range p.Subjects {
 			subject := p.Subjects[i]
 			if p.SimulationEnabled {
@@ -107,7 +112,7 @@ func (s *Service) ActivateProject(ctx context.Context, id string) (domain.Projec
 			}
 			for _, itemID := range subject.ItemIDs {
 				item, err := s.store.GetItem(tx, itemID)
-				if err != nil || item.SubjectCode != subject.Code {
+				if err != nil || !canAllocateSubject(byCode, item.SubjectCode, subject.Code) {
 					return errors.New("alokasi ID butir tidak valid")
 				}
 			}
