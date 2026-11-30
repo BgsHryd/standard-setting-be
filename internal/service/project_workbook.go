@@ -69,7 +69,7 @@ func (s *Service) ProjectWorkbookTemplate(ctx context.Context) ([]byte, error) {
 		"Proyek: tepat satu baris. Tanggal teks YYYY-MM-DD, termasuk hari selesai, zona waktu Asia/Jakarta.",
 		"Biarkan kolom pembulatan kosong. Cut score dibulatkan ke poin terdekat sebelum dikonversi ke persen. Kumpulkan kontak: true atau false.",
 		"Mapel: satu baris per nama/kode dari Referensi mapel. Definisi kandidat opsional, maksimal 8000 karakter; dapat diisi PIC mapel.",
-		"Butir: isi mata_pelajaran dengan mapel tujuan. ID butir dapat berasal dari mapel tujuan atau mapel Umum. Setiap ID butir hanya boleh dicantumkan sekali.",
+		"Butir: isi mata_pelajaran dengan mapel tujuan. Butir Umum boleh dipakai di beberapa mapel tujuan. Cantumkan setiap ID satu kali per mapel tujuan.",
 		"Personel: tepat satu pic_mapel dan 1–1000 panelis per mapel. Isi nama setiap personel.",
 		"Username opsional, unik 3–80 karakter huruf kecil/angka/titik/garis bawah/tanda hubung. Kosong = otomatis.",
 		"Password awal mengikuti konfigurasi server. Pengguna wajib mengganti password saat pertama masuk.",
@@ -282,14 +282,18 @@ func (s *Service) ImportProjectWorkbook(ctx context.Context, data []byte, apply 
 			}
 			return idx, true
 		}
-		seenItems := map[string]bool{}
+		seenItems := map[itemAllocationKey]bool{}
 		each("Butir", func(n int, row []string) {
 			idx, ok := selectedSubject("Butir", n, cell(row, 0))
 			id := cell(row, 1)
-			if seenItems[id] {
-				problem("Butir", n, "id_butir", id, "ID butir ganda dalam file")
+			if ok && id != "" {
+				key := itemAllocationKey{subjectCode: p.Subjects[idx].Code, itemID: id}
+				if seenItems[key] {
+					problem("Butir", n, "id_butir", id, "ID butir ganda untuk mata pelajaran yang sama")
+					return
+				}
+				seenItems[key] = true
 			}
-			seenItems[id] = true
 			item, findErr := s.store.GetItem(tx, id)
 			if errors.Is(findErr, mongo.ErrNoDocuments) || id == "" {
 				problem("Butir", n, "id_butir", id, "ID butir tidak ada di bank soal")

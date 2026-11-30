@@ -155,6 +155,7 @@ type Item struct {
 }
 
 type ItemResult struct {
+	SubjectCode                 string    `json:"subjectCode,omitempty" bson:"subjectCode,omitempty"`
 	ProjectionPercent           *float64  `json:"projectionPercent,omitempty" bson:"-"`
 	ScoringMethod               string    `json:"scoringMethod,omitempty" bson:"scoringMethod,omitempty"`
 	StandardDeviationMethod     string    `json:"standardDeviationMethod" bson:"standardDeviationMethod,omitempty"`

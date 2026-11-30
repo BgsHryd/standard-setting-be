@@ -52,6 +52,11 @@ func canAllocateSubject(catalog map[string]domain.Subject, source, destination s
 	return source == destination || catalog[source].Kind == domain.SubjectGeneral
 }
 
+type itemAllocationKey struct {
+	subjectCode string
+	itemID      string
+}
+
 func (s *Service) SaveProject(ctx context.Context, input domain.Project, userID string) (domain.Project, error) {
 	var result domain.Project
 	err := s.store.WithTransaction(ctx, func(tx context.Context) error {
@@ -177,7 +182,7 @@ func (s *Service) SaveProject(ctx context.Context, input domain.Project, userID 
 			return errors.New("skala pembulatan hanya dapat diubah saat Draft")
 		}
 		selected := []string{}
-		seenSubjects, seenItems, seenSlots := map[string]bool{}, map[string]bool{}, map[string]bool{}
+		seenSubjects, seenSlots := map[string]bool{}, map[string]bool{}
 		retained := map[string]bool{}
 		allReady := len(p.Subjects) > 0
 		for i := range p.Subjects {
@@ -299,17 +304,23 @@ func (s *Service) SaveProject(ctx context.Context, input domain.Project, userID 
 			if sub.ItemIDs == nil {
 				sub.ItemIDs = []string{}
 			}
+			seenItems := make(map[string]bool, len(sub.ItemIDs))
 			for _, id := range sub.ItemIDs {
 				if seenItems[id] {
-					return errors.New("ID butir tidak boleh dipilih dua kali")
+					return fmt.Errorf("ID butir %s tidak boleh dipilih dua kali di mapel %s", id, sub.Name)
 				}
 				seenItems[id] = true
 				item, err := s.store.GetItem(tx, id)
 				if err != nil {
 					return fmt.Errorf("ID butir %s tidak ditemukan", id)
 				}
-				if !canAllocateSubject(byCode, item.SubjectCode, sub.Code) && !contains(previous.ItemIDs, id) {
-					return fmt.Errorf("ID butir %s tidak sesuai mata pelajaran", id)
+				if !contains(previous.ItemIDs, id) {
+					if !canAllocateSubject(byCode, item.SubjectCode, sub.Code) {
+						return fmt.Errorf("ID butir %s tidak sesuai mata pelajaran", id)
+					}
+					if item.UsageStatus == domain.ItemTested || item.ReadOnly {
+						return fmt.Errorf("ID butir %s sudah diuji atau terkunci", id)
+					}
 				}
 				selected = append(selected, id)
 			}

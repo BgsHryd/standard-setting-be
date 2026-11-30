@@ -544,6 +544,7 @@ func (s *Service) CompleteProject(ctx context.Context, id, confirmation string) 
 				if final.FinalSnapshot != nil {
 					stats = final.FinalSnapshot.ItemStatistics[items[i].ID]
 				}
+				stats.SubjectCode = subject.Code
 				items[i].FinalResult = &stats
 				items[i].ReadOnly = true
 				items[i].UsageStatus = domain.ItemTested
@@ -573,10 +574,11 @@ func (s *Service) CompleteProject(ctx context.Context, id, confirmation string) 
 }
 
 type ItemResultDetail struct {
-	Item       domain.Item         `json:"item"`
-	Statistics *domain.ItemResult  `json:"statistics"`
-	Responses  []domain.Submission `json:"responses"`
-	Warning    string              `json:"warning,omitempty"`
+	Item              domain.Item         `json:"item"`
+	Statistics        *domain.ItemResult  `json:"statistics"`
+	Responses         []domain.Submission `json:"responses"`
+	ResultSubjectName string              `json:"resultSubjectName,omitempty"`
+	Warning           string              `json:"warning,omitempty"`
 }
 
 func (s *Service) ItemResult(ctx context.Context, id string) (ItemResultDetail, error) {
@@ -594,14 +596,21 @@ func (s *Service) ItemResult(ctx context.Context, id string) (ItemResultDetail, 
 		return result, nil
 	}
 	// The bank subject remains the item's origin. Responses belong to the project assignment.
-	subjectCode := item.SubjectCode
+	subjectCode := item.FinalResult.SubjectCode
+	if subjectCode == "" {
+		subjectCode = item.SubjectCode
+	}
 	project, err := s.store.GetProject(ctx, item.ProjectID)
 	if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
 		return ItemResultDetail{}, err
 	}
 	for _, subject := range project.Subjects {
+		if item.FinalResult.SubjectCode != "" && subject.Code != item.FinalResult.SubjectCode {
+			continue
+		}
 		if contains(subject.ItemIDs, id) {
 			subjectCode = subject.Code
+			result.ResultSubjectName = subject.Name
 			break
 		}
 	}

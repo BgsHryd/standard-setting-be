@@ -218,7 +218,7 @@ func (s *Service) ImportWorkbook(ctx context.Context, id string, step int, data 
 			if !p.ItemsEditable {
 				problem(0, "id_butir", "", "butir terkunci karena penilaian sudah dimulai")
 			}
-			seen := map[string]bool{}
+			seen := map[itemAllocationKey]bool{}
 			for n, row := range rows[1:] {
 				rowNo := n + 2
 				mapel, itemID := value(row, 0), value(row, 1)
@@ -243,10 +243,13 @@ func (s *Service) ImportWorkbook(ctx context.Context, id string, step int, data 
 				} else if findErr != nil {
 					return findErr
 				}
-				if seen[itemID] {
-					problem(rowNo, "id_butir", itemID, "ID butir ganda dalam file")
+				if exists && findErr == nil {
+					key := itemAllocationKey{subjectCode: sub.Code, itemID: itemID}
+					if seen[key] {
+						problem(rowNo, "id_butir", itemID, "ID butir ganda untuk mata pelajaran yang sama")
+					}
+					seen[key] = true
 				}
-				seen[itemID] = true
 				if exists && findErr == nil && !canAllocateSubject(byCode, item.SubjectCode, sub.Code) && !contains(existingItems[sub.Code], itemID) {
 					problem(rowNo, "id_butir", itemID, "butir harus berasal dari mapel tujuan atau mapel Umum")
 				}
