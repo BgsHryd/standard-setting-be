@@ -28,6 +28,17 @@ func (m *Mongo) CreateSubject(ctx context.Context, s domain.Subject) error {
 	}
 	return err
 }
+
+func (m *Mongo) UpdateSubjectKind(ctx context.Context, code string, kind domain.SubjectKind) (domain.Subject, error) {
+	var subject domain.Subject
+	err := m.database.Collection("subjects").FindOneAndUpdate(ctx,
+		bson.M{"_id": code},
+		bson.M{"$set": bson.M{"kind": kind}},
+		options.FindOneAndUpdate().SetReturnDocument(options.After),
+	).Decode(&subject)
+	return subject, err
+}
+
 func (m *Mongo) SaveUser(ctx context.Context, u domain.User) error {
 	r, err := m.users.ReplaceOne(ctx, bson.M{"_id": u.ID}, u)
 	if err == nil && r.MatchedCount != 1 {

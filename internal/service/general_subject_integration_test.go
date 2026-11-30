@@ -12,7 +12,7 @@ import (
 func TestGeneralSubjectItemFollowsDestinationThroughProjectLifecycle(t *testing.T) {
 	ctx, s, st, _ := fixture(t, false)
 	for _, sub := range []domain.Subject{
-		{Code: "PU", Name: "Pengetahuan Umum", NormalizedName: "pengetahuan umum", Kind: "umum"},
+		{Code: "PU", Name: "Pengetahuan Umum", NormalizedName: "pengetahuan umum"},
 		{Code: "BIO", Name: "Biologi", NormalizedName: "biologi"},
 	} {
 		if err := st.CreateSubject(ctx, sub); err != nil {
@@ -37,6 +37,13 @@ func TestGeneralSubjectItemFollowsDestinationThroughProjectLifecycle(t *testing.
 		t.Fatalf("butir Khusus dari mapel lain harus ditolak: %v", err)
 	}
 	input.Subjects[0].ItemIDs = []string{"PU-001"}
+	if _, err := s.SaveProject(ctx, input, "admin"); err == nil {
+		t.Fatal("mapel lama tanpa jenis harus dianggap Khusus")
+	}
+	updated, err := s.UpdateSubjectKind(ctx, "PU", "umum")
+	if err != nil || updated.Kind != domain.SubjectGeneral || updated.Name != "Pengetahuan Umum" || updated.Code != "PU" {
+		t.Fatalf("ubah mapel lama menjadi Umum: %+v, %v", updated, err)
+	}
 	p, err := s.SaveProject(ctx, input, "admin")
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +55,20 @@ func TestGeneralSubjectItemFollowsDestinationThroughProjectLifecycle(t *testing.
 	unassigned, err := st.ListItems(ctx, "PU", p.ID, false)
 	if err != nil || len(unassigned) != 0 {
 		t.Fatalf("butir tidak boleh muncul di mapel tujuan yang tidak dialokasikan: %v, %v", unassigned, err)
+	}
+	if _, err := s.UpdateSubjectKind(ctx, "PU", "khusus"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveProject(ctx, input, "admin"); err == nil {
+		t.Fatal("mapel yang kembali Khusus tidak boleh dialokasikan ke mapel lain di proyek baru")
+	}
+	p, err = s.GetProject(ctx, p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err = s.SaveProject(ctx, p, "admin")
+	if err != nil {
+		t.Fatalf("alokasi lama tetap harus bisa disimpan: %v", err)
 	}
 	accountRows, err := s.AccountRows(ctx, p.ID)
 	if err != nil {
@@ -104,7 +125,7 @@ func TestGeneralSubjectItemFollowsDestinationThroughProjectLifecycle(t *testing.
 	for _, sub := range subjects {
 		kinds[sub.Code] = string(sub.Kind)
 	}
-	if got := []string{kinds["MAT"], kinds["PU"], kinds["BIO"]}; !reflect.DeepEqual(got, []string{"khusus", "umum", "khusus"}) {
+	if got := []string{kinds["MAT"], kinds["PU"], kinds["BIO"]}; !reflect.DeepEqual(got, []string{"khusus", "khusus", "khusus"}) {
 		t.Fatalf("jenis mapel lama dan baru: %v", got)
 	}
 }

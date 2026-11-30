@@ -96,6 +96,7 @@ func New(config Config) *App {
 	admin.Post("/projects/:id/accounts/generate", adminRole, handler.generateAccounts)
 	admin.Get("/subjects", adminRole, handler.listSubjects)
 	admin.Post("/subjects", adminRole, handler.createSubject)
+	admin.Patch("/subjects/:code/kind", adminRole, handler.updateSubjectKind)
 	admin.Get("/projects/:id/accounts", adminRole, handler.accountRows)
 	admin.Get("/projects/:id/templates/:step", adminRole, handler.template)
 	admin.Post("/projects/:id/imports/:step", adminRole, handler.importWorkbook)

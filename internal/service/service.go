@@ -16,6 +16,7 @@ type Store interface {
 	WithTransaction(context.Context, func(context.Context) error) error
 	ListSubjects(context.Context) ([]domain.Subject, error)
 	CreateSubject(context.Context, domain.Subject) error
+	UpdateSubjectKind(context.Context, string, domain.SubjectKind) (domain.Subject, error)
 	TouchProject(context.Context, string) error
 	SaveUser(context.Context, domain.User) error
 	FindByUsername(context.Context, string) (domain.User, error)
@@ -93,11 +94,6 @@ func (s *Service) ActivateProject(ctx context.Context, id string) (domain.Projec
 		if err != nil {
 			return err
 		}
-		catalog, err := s.store.ListSubjects(tx)
-		if err != nil {
-			return err
-		}
-		byCode := subjectCatalogByCode(catalog)
 		for i := range p.Subjects {
 			subject := p.Subjects[i]
 			if p.SimulationEnabled {
@@ -111,8 +107,8 @@ func (s *Service) ActivateProject(ctx context.Context, id string) (domain.Projec
 				return errors.New("akun PIC tidak sesuai proyek dan mapel")
 			}
 			for _, itemID := range subject.ItemIDs {
-				item, err := s.store.GetItem(tx, itemID)
-				if err != nil || !canAllocateSubject(byCode, item.SubjectCode, subject.Code) {
+				// The persisted allocation remains valid after changes to the catalog kind.
+				if _, err := s.store.GetItem(tx, itemID); err != nil {
 					return errors.New("alokasi ID butir tidak valid")
 				}
 			}

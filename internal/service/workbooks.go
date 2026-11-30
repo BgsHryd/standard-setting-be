@@ -214,6 +214,7 @@ func (s *Service) ImportWorkbook(ctx context.Context, id string, step int, data 
 			byCode[strings.ToUpper(strings.TrimSpace(sub.Code))] = sub
 		}
 		if step == 2 {
+			existingItems := itemStructure(p)
 			if !p.ItemsEditable {
 				problem(0, "id_butir", "", "butir terkunci karena penilaian sudah dimulai")
 			}
@@ -246,7 +247,7 @@ func (s *Service) ImportWorkbook(ctx context.Context, id string, step int, data 
 					problem(rowNo, "id_butir", itemID, "ID butir ganda dalam file")
 				}
 				seen[itemID] = true
-				if exists && findErr == nil && !canAllocateSubject(byCode, item.SubjectCode, sub.Code) {
+				if exists && findErr == nil && !canAllocateSubject(byCode, item.SubjectCode, sub.Code) && !contains(existingItems[sub.Code], itemID) {
 					problem(rowNo, "id_butir", itemID, "butir harus berasal dari mapel tujuan atau mapel Umum")
 				}
 				if findErr == nil && (item.UsageStatus == domain.ItemTested || item.ReadOnly) {

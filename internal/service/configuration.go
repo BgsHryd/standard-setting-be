@@ -308,7 +308,7 @@ func (s *Service) SaveProject(ctx context.Context, input domain.Project, userID 
 				if err != nil {
 					return fmt.Errorf("ID butir %s tidak ditemukan", id)
 				}
-				if !canAllocateSubject(byCode, item.SubjectCode, sub.Code) {
+				if !canAllocateSubject(byCode, item.SubjectCode, sub.Code) && !contains(previous.ItemIDs, id) {
 					return fmt.Errorf("ID butir %s tidak sesuai mata pelajaran", id)
 				}
 				selected = append(selected, id)
@@ -409,4 +409,13 @@ func (s *Service) CreateSubjectWithKind(ctx context.Context, name, code, kind st
 	}
 	sub := domain.Subject{Code: code, Name: name, NormalizedName: domain.NormalizeSubjectName(name), Kind: subjectKind}
 	return sub, s.store.CreateSubject(ctx, sub)
+}
+
+func (s *Service) UpdateSubjectKind(ctx context.Context, code, value string) (domain.Subject, error) {
+	normalized := strings.TrimSpace(value)
+	kind, valid := domain.ParseSubjectKind(normalized)
+	if normalized == "" || !valid {
+		return domain.Subject{}, fmt.Errorf("%w: jenis mapel harus Umum atau Khusus", ErrInvalidSubject)
+	}
+	return s.store.UpdateSubjectKind(ctx, code, kind)
 }

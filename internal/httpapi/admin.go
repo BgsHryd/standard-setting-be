@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"github.com/gofiber/fiber/v2"
+	"go.mongodb.org/mongo-driver/mongo"
 	"io"
 	"standard-setting/backend/internal/domain"
 	"standard-setting/backend/internal/service"
@@ -17,6 +18,26 @@ func (h *Handler) listSubjects(c *fiber.Ctx) error {
 	}
 	return success(c, data)
 }
+func (h *Handler) updateSubjectKind(c *fiber.Ctx) error {
+	var input struct {
+		Kind string `json:"kind"`
+	}
+	if err := c.BodyParser(&input); err != nil {
+		return errorResponse(c, 422, "jenis mapel harus Umum atau Khusus")
+	}
+	data, err := h.service.UpdateSubjectKind(c.UserContext(), c.Params("code"), input.Kind)
+	switch {
+	case errors.Is(err, service.ErrInvalidSubject):
+		return errorResponse(c, 422, err.Error())
+	case errors.Is(err, mongo.ErrNoDocuments):
+		return errorResponse(c, 404, "mata pelajaran tidak ditemukan")
+	case err != nil:
+		return err
+	default:
+		return success(c, data)
+	}
+}
+
 func (h *Handler) createSubject(c *fiber.Ctx) error {
 	var input struct {
 		Name      string `json:"name"`
