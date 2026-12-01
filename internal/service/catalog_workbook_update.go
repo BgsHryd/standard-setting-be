@@ -56,7 +56,7 @@ func (s *Service) updateCatalogWorkbookItems(ctx context.Context, f *excelize.Fi
 	}
 	type updateRow struct {
 		number int
-		cells  [4]string
+		cells  [5]string
 	}
 	dataRows := make([]updateRow, 0, len(rows)-1)
 	for i, row := range rows[1:] {
@@ -74,11 +74,11 @@ func (s *Service) updateCatalogWorkbookItems(ctx context.Context, f *excelize.Fi
 		if len(row) > len(headers) {
 			result.Errors = append(result.Errors, WorkbookError{number, "kolom", "", "kolom tambahan tidak diperbolehkan"})
 		}
-		var cells [4]string
+		var cells [5]string
 		for col, value := range row[:min(len(row), len(cells))] {
 			cells[col] = strings.TrimSpace(value)
 		}
-		if cells != [4]string{} {
+		if cells != [5]string{} {
 			dataRows = append(dataRows, updateRow{number, cells})
 		}
 	}
@@ -101,7 +101,7 @@ func (s *Service) updateCatalogWorkbookItems(ctx context.Context, f *excelize.Fi
 			problem := func(column, value, message string) {
 				result.Errors = append(result.Errors, WorkbookError{row.number, column, value, message})
 			}
-			id, key, measureText, categoryText := row.cells[0], row.cells[1], row.cells[2], row.cells[3]
+			id, key, measureText, categoryText, pValueText := row.cells[0], row.cells[1], row.cells[2], row.cells[3], row.cells[4]
 			if id == "" || len([]rune(id)) > 200 || strings.ContainsAny(id, "\r\n\t") {
 				problem("id_butir", id, "ID wajib 1–200 karakter tanpa baris baru atau tab")
 				continue
@@ -123,7 +123,7 @@ func (s *Service) updateCatalogWorkbookItems(ctx context.Context, f *excelize.Fi
 				problem("id_butir", id, "butir yang sudah diuji atau terkunci hanya dapat dilihat")
 				continue
 			}
-			if key == "" && measureText == "" && categoryText == "" {
+			if key == "" && measureText == "" && categoryText == "" && pValueText == "" {
 				problem("baris", id, "isi minimal satu nilai yang akan diperbarui")
 				continue
 			}
@@ -142,8 +142,12 @@ func (s *Service) updateCatalogWorkbookItems(ctx context.Context, f *excelize.Fi
 			if err != nil {
 				problem("kategori_measure", categoryText, err.Error())
 			}
-			updates = append(updates, domain.ItemMetadataUpdate{ItemID: id, KJ: key, Measure: measure, MeasureCategory: category})
-			result.Rows = append(result.Rows, CatalogWorkbookRow{Row: row.number, ItemID: id, KJ: key, Measure: measure, MeasureCategory: category})
+			pValue, err := domain.ParsePValue(pValueText)
+			if err != nil {
+				problem("p_value", pValueText, err.Error())
+			}
+			updates = append(updates, domain.ItemMetadataUpdate{ItemID: id, KJ: key, Measure: measure, MeasureCategory: category, PValue: pValue})
+			result.Rows = append(result.Rows, CatalogWorkbookRow{Row: row.number, ItemID: id, KJ: key, Measure: measure, MeasureCategory: category, PValue: pValue})
 			if item.UsageStatus == domain.ItemAllocated {
 				allocations[id] = item.ProjectID
 			}

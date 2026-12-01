@@ -63,7 +63,7 @@ func TestPanelistFormMetadataRespectsEachVisibilityToggle(t *testing.T) {
 			form := service.PanelistForm{
 				Subject: domain.ProjectSubject{ShowKJ: kj, ShowMeasure: measure},
 				Items: []domain.Item{
-					{ID: "one", KJ: "A,C", Measure: &zero},
+					{ID: "one", KJ: "A,C", Measure: &zero, PValue: &zero},
 					{ID: "two", KJ: "essay key", Measure: &negative},
 					{ID: "legacy"},
 				},
@@ -89,6 +89,10 @@ func TestPanelistFormMetadataRespectsEachVisibilityToggle(t *testing.T) {
 				}
 				if measure && i < 2 && value != *form.Items[i].Measure {
 					t.Fatal("zero or negative measure was changed")
+				}
+				pValue, hasPValue := item["pValue"]
+				if hasPValue != (measure && i == 0) || (hasPValue && pValue != zero) {
+					t.Fatalf("wrong P-Value visibility or missing zero: measure=%t item=%d value=%v", measure, i, pValue)
 				}
 			}
 		}

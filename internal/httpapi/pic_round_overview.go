@@ -1,8 +1,10 @@
 package httpapi
 
 import (
-	"github.com/gofiber/fiber/v2"
 	"strconv"
+
+	"github.com/gofiber/fiber/v2"
+	"standard-setting/backend/internal/service"
 )
 
 func (h *Handler) picRoundOverview(c *fiber.Ctx) error {
@@ -21,5 +23,8 @@ func (h *Handler) picRoundOverview(c *fiber.Ctx) error {
 	if err != nil {
 		return coreError(c, err, 422)
 	}
-	return success(c, result)
+	return success(c, struct {
+		service.PICRoundOverview
+		Items []picMonitoringItem `json:"items"`
+	}{result, picItemsWithMetadata(result.Items)})
 }

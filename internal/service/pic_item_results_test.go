@@ -19,6 +19,8 @@ func TestPICItemResultsUsesFrozenValuesAndOwnScope(t *testing.T) {
 	s, st := monitoringHistoryFixture()
 	s.store = &picResultsStore{st}
 	st.project.Subjects[0].PICUserID = "pic"
+	measure, pValue := -0.135, 0.0
+	st.items[0].Measure, st.items[0].PValue = &measure, &pValue
 	st.users = append(st.users, domain.User{ID: "pic", Name: "PIC QA", Role: domain.RolePICMapel, Active: true, ProjectID: "p", SubjectCode: "MAT"})
 	result, err := s.PICItemResults(context.Background(), "pic", 1)
 	if err != nil || result.Round.Number != 1 || len(result.Panelists) != 1 || len(result.Items) != 1 {
@@ -26,6 +28,9 @@ func TestPICItemResultsUsesFrozenValuesAndOwnScope(t *testing.T) {
 	}
 	if result.Items[0].Values["u"] != 65 {
 		t.Fatal("live mutation leaked into final view", result.Items)
+	}
+	if item := result.Items[0]; item.Measure == nil || *item.Measure != measure || item.PValue == nil || *item.PValue != 0 {
+		t.Fatal("catalog measures missing from the frozen results", item)
 	}
 	data, _ := json.Marshal(result)
 	for _, private := range []string{"password", "whatsapp", "email", "submissions", "snapshots"} {

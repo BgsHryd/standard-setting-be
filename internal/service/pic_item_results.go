@@ -13,10 +13,13 @@ type PICResultPanelist struct {
 	Name string `json:"name"`
 }
 type PICResultItem struct {
-	ItemID       string              `json:"itemId"`
-	QuestionType domain.QuestionType `json:"questionType"`
-	MaxScore     int                 `json:"maxScore"`
-	Values       map[string]float64  `json:"values"`
+	ItemID          string              `json:"itemId"`
+	QuestionType    domain.QuestionType `json:"questionType"`
+	MaxScore        int                 `json:"maxScore"`
+	Values          map[string]float64  `json:"values"`
+	Measure         *float64            `json:"measure,omitempty"`
+	MeasureCategory string              `json:"measureCategory,omitempty"`
+	PValue          *float64            `json:"pValue,omitempty"`
 }
 type PICItemResults struct {
 	AngoffReview         domain.AngoffReview         `json:"angoffReview"`
@@ -93,7 +96,10 @@ func (s *Service) PICItemResults(ctx context.Context, id string, number int) (PI
 			}
 		}
 		for _, item := range monitoring.Items {
-			out := PICResultItem{ItemID: item.ID, QuestionType: item.QuestionType, MaxScore: item.MaxScore, Values: map[string]float64{}}
+			out := PICResultItem{
+				ItemID: item.ID, QuestionType: item.QuestionType, MaxScore: item.MaxScore, Values: map[string]float64{},
+				Measure: item.Measure, MeasureCategory: item.MeasureCategory, PValue: item.PValue,
+			}
 			for _, row := range rows {
 				if row.ItemID != item.ID || !included[row.PanelistID] || row.Status != "saved" || validateItemAnswer(item, row.Answer) != nil || !domain.SubmissionReviewed(row, monitoring.Round) || (project.FeatureVersion >= 1 && row.CandidateVersion != monitoring.Subject.CandidateVersion) {
 					continue

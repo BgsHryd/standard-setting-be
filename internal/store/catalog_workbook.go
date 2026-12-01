@@ -35,6 +35,9 @@ func (m *Mongo) UpdateCatalogItemMetadata(ctx context.Context, updates []domain.
 		if update.MeasureCategory != "" {
 			set["measureCategory"] = update.MeasureCategory
 		}
+		if update.PValue != nil {
+			set["pValue"] = *update.PValue
+		}
 		writes = append(writes, mongo.NewUpdateOneModel().
 			SetFilter(bson.M{"_id": update.ItemID}).
 			SetUpdate(bson.M{"$set": set}).

@@ -6,8 +6,36 @@ import "standard-setting/backend/internal/domain"
 // The ordinary grading feedback and other panelists' raw answers stay unchanged.
 type RoundReviewItem struct {
 	ItemFeedback
-	OwnDistribution   []int     `json:"ownDistribution,omitempty"`
-	PanelDistribution []float64 `json:"panelDistribution,omitempty"`
+	OwnDistribution   []int              `json:"ownDistribution,omitempty"`
+	PanelDistribution []float64          `json:"panelDistribution,omitempty"`
+	History           []RoundItemHistory `json:"history,omitempty"`
+}
+
+type RoundItemHistory struct {
+	RoundNumber int      `json:"roundNumber"`
+	OwnValue    *float64 `json:"ownValue,omitempty"`
+	Median      *float64 `json:"median,omitempty"`
+}
+
+func appendRoundItemHistory(history map[string][]RoundItemHistory, snap domain.RoundSnapshot, ownUser string) {
+	own := map[string]float64{}
+	if contains(snap.PanelistIDs, ownUser) {
+		for _, row := range snap.Submissions {
+			if row.PanelistID == ownUser && row.Status == "saved" {
+				own[row.ItemID] = responseValue(row.Answer, max(1, len(row.Answer.Distribution)-1))
+			}
+		}
+	}
+	for id, stats := range snap.ItemStatistics {
+		value := RoundItemHistory{RoundNumber: snap.RoundNumber}
+		if stats.PanelistCount > 0 {
+			value.Median = &stats.Median
+		}
+		if personal, ok := own[id]; ok {
+			value.OwnValue = &personal
+		}
+		history[id] = append(history[id], value)
+	}
 }
 
 func snapshotReviewItem(snap domain.RoundSnapshot, itemID, userID string) RoundReviewItem {

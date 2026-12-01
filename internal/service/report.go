@@ -173,7 +173,7 @@ func (s *Service) ProjectReportRevision(ctx context.Context, id string, number, 
 					return err
 				}
 				r.AngoffReview = &review
-				r.Statistics.ProjectionPercent = p.PassConversion.ProjectedPassPercentage(
+				r.Statistics.ProjectionPercent, r.Statistics.ProjectionScore = p.PassConversion.ProjectedPassResult(
 					sub.Code, &r.Statistics, review.MeanRaw, float64(review.MaxPoints),
 				)
 				uncertainty := domain.RoundStandardSettingError(sub.SEM, snapshot, &r.Statistics, review)

@@ -75,6 +75,14 @@ func (s *Service) PICRoundOverview(ctx context.Context, userID string, number in
 		if err != nil {
 			return err
 		}
+		catalogItems, err := s.store.ListItems(tx, subject.Code, project.ID, false)
+		if err != nil {
+			return err
+		}
+		catalogByID := make(map[string]domain.Item, len(catalogItems))
+		for _, item := range catalogItems {
+			catalogByID[item.ID] = item
+		}
 		result.Items = []domain.Item{}
 		for _, id := range subject.ItemIDs {
 			if _, exists := snap.ItemStatistics[id]; !exists {
@@ -84,7 +92,9 @@ func (s *Service) PICRoundOverview(ctx context.Context, userID string, number in
 			if !exists {
 				return errors.New("metadata butir pada hasil putaran tidak tersedia")
 			}
-			result.Items = append(result.Items, domain.Item{ID: item.ID, QuestionType: item.QuestionType, MaxScore: item.MaxScore})
+			catalog := catalogByID[id]
+			item.Measure, item.MeasureCategory, item.PValue = catalog.Measure, catalog.MeasureCategory, catalog.PValue
+			result.Items = append(result.Items, item)
 		}
 		result.Project.ID, result.Project.Name = project.ID, project.Name
 		result.Subject.Code, result.Subject.Name = subject.Code, subject.Name

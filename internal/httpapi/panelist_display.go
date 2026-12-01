@@ -12,6 +12,7 @@ type panelistItemDTO struct {
 	SimulationKey   *string  `json:"simulationKey,omitempty"`
 	Measure         *float64 `json:"measure,omitempty"`
 	MeasureCategory string   `json:"measureCategory,omitempty"`
+	PValue          *float64 `json:"pValue,omitempty"`
 }
 
 func panelistFormView(form service.PanelistForm) any {
@@ -30,6 +31,7 @@ func panelistFormView(form service.PanelistForm) any {
 		if form.Subject.ShowMeasure {
 			items[i].Measure = item.Measure
 			items[i].MeasureCategory = item.MeasureCategory
+			items[i].PValue = item.PValue
 		}
 	}
 	return struct {

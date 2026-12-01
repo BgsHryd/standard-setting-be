@@ -132,7 +132,7 @@ func (s ProjectSubject) WrightMapVisibleToPanelists() bool {
 	return s.ShowWrightMap != nil && *s.ShowWrightMap
 }
 
-// KJ and Measure are exposed only through DTOs with an explicit access policy.
+// KJ, Measure, and P-Value are exposed only through DTOs with an explicit access policy.
 type Item struct {
 	ProjectHistory  []ItemProjectUsage `json:"projectHistory" bson:"projectHistory"`
 	ID              string             `json:"id" bson:"_id"`
@@ -144,6 +144,7 @@ type Item struct {
 	KJ              string             `json:"-" bson:"kj,omitempty"`
 	Measure         *float64           `json:"-" bson:"measure,omitempty"`
 	MeasureCategory string             `json:"-" bson:"measureCategory,omitempty"`
+	PValue          *float64           `json:"-" bson:"pValue,omitempty"`
 	Rubric          []string           `json:"rubric,omitempty" bson:"rubric,omitempty"`
 	UsageStatus     ItemUsageStatus    `json:"usageStatus" bson:"usageStatus"`
 	ProjectID       string             `json:"projectId,omitempty" bson:"projectId,omitempty"`
@@ -155,6 +156,7 @@ type Item struct {
 }
 
 type ItemResult struct {
+	ProjectionScore             *int      `json:"projectionScore,omitempty" bson:"-"`
 	SubjectCode                 string    `json:"subjectCode,omitempty" bson:"subjectCode,omitempty"`
 	ProjectionPercent           *float64  `json:"projectionPercent,omitempty" bson:"-"`
 	ScoringMethod               string    `json:"scoringMethod,omitempty" bson:"scoringMethod,omitempty"`

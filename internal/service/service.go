@@ -150,6 +150,9 @@ func (s *Service) UpsertItems(ctx context.Context, items []domain.Item) error {
 			if err := domain.ValidateItemMetadata(item.KJ, item.Measure); err != nil {
 				return err
 			}
+			if err := domain.ValidatePValue(item.PValue); err != nil {
+				return err
+			}
 			if item.ID == "" || item.SubjectCode == "" || item.SubjectName == "" || seen[item.ID] {
 				return errors.New("ID butir/mapel wajib diisi dan ID tidak boleh ganda")
 			}

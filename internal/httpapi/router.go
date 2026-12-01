@@ -81,6 +81,7 @@ func New(config Config) *App {
 
 	protected := api.Group("", handler.authenticate, handler.browserCSRF, handler.passwordChanged)
 	protected.Get("/me", handler.me)
+	protected.Get("/projects/:id/pass-curve", handler.projectPassCurve)
 
 	admin := protected.Group("")
 	adminRole := handler.requireRoles(domain.RoleAdminSuper, domain.RoleAdmin)
@@ -435,6 +436,7 @@ func (h *Handler) saveItems(c *fiber.Ctx) error {
 		items[i] = row.Item
 		items[i].KJ, items[i].Measure = row.KJ, row.Measure
 		items[i].MeasureCategory = row.MeasureCategory
+		items[i].PValue = row.PValue
 	}
 	if err := h.service.UpsertItems(c.UserContext(), items); err != nil {
 		return errorResponse(c, 409, err.Error())
@@ -487,7 +489,7 @@ func (h *Handler) picMonitoring(c *fiber.Ctx) error {
 	if err != nil {
 		return errorResponse(c, 404, err.Error())
 	}
-	return success(c, result)
+	return success(c, picMonitoringResponse(result))
 }
 
 func (h *Handler) previewPanelist(c *fiber.Ctx) error {

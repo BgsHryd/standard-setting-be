@@ -1,13 +1,37 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/gofiber/fiber/v2"
 	"standard-setting/backend/internal/auth"
+	"standard-setting/backend/internal/domain"
 	"standard-setting/backend/internal/service"
 )
+
+func TestPICMonitoringIncludesMeasuresWithoutAnswerKey(t *testing.T) {
+	measure, pValue := -0.25, 0.0
+	item := domain.Item{ID: "MAT-1", KJ: "private", Measure: &measure, PValue: &pValue}
+	payload, err := json.Marshal(picMonitoringResponse(service.Monitoring{Items: []domain.Item{item}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(payload, &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Items) != 1 {
+		t.Fatalf("missing items in PIC payload: %s", payload)
+	}
+	fields := result.Items[0]
+	if fields["id"] != "MAT-1" || fields["measure"] != measure || fields["pValue"] != pValue || fields["kj"] != nil {
+		t.Fatalf("wrong metadata fields in PIC payload: %v", fields)
+	}
+}
 
 func TestPICItemResultsRejectsInvalidRoundAndScopeOverrides(t *testing.T) {
 	h := &Handler{service: service.New(nil, nil, "")}

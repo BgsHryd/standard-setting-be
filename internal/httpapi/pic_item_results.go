@@ -4,7 +4,33 @@ import (
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
+	"standard-setting/backend/internal/domain"
+	"standard-setting/backend/internal/service"
 )
+
+type picMonitoringItem struct {
+	domain.Item
+	Measure         *float64 `json:"measure,omitempty"`
+	MeasureCategory string   `json:"measureCategory,omitempty"`
+	PValue          *float64 `json:"pValue,omitempty"`
+}
+
+func picItemsWithMetadata(items []domain.Item) []picMonitoringItem {
+	out := make([]picMonitoringItem, 0, len(items))
+	for _, item := range items {
+		out = append(out, picMonitoringItem{
+			Item: item, Measure: item.Measure, MeasureCategory: item.MeasureCategory, PValue: item.PValue,
+		})
+	}
+	return out
+}
+
+func picMonitoringResponse(monitoring service.Monitoring) any {
+	return struct {
+		service.Monitoring
+		Items []picMonitoringItem `json:"items"`
+	}{monitoring, picItemsWithMetadata(monitoring.Items)}
+}
 
 func (h *Handler) registerPICItemResultRoutes(pic fiber.Router) {
 	pic.Get("/item-results", h.picItemResults)

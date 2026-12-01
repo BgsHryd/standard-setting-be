@@ -121,6 +121,17 @@ func (s *Service) ProjectPassConversion(ctx context.Context, projectID string) (
 	return project.PassConversion, err
 }
 
+func (s *Service) ProjectPassCurve(ctx context.Context, projectID, subjectCode string) ([]domain.PassCurvePoint, error) {
+	project, err := s.store.GetProject(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := subjectOf(project, subjectCode); err != nil {
+		return nil, err
+	}
+	return project.PassConversion.CumulativeBelow(subjectCode), nil
+}
+
 func (s *Service) SaveProjectPassConversion(ctx context.Context, projectID, actorID, filename string, data []byte) (*domain.PassConversion, error) {
 	conversion, err := parsePassConversion(data)
 	if err != nil {

@@ -26,6 +26,7 @@ type CatalogWorkbookRow struct {
 	KJ              string              `json:"kj,omitempty"`
 	Measure         *float64            `json:"measure,omitempty"`
 	MeasureCategory string              `json:"measureCategory,omitempty"`
+	PValue          *float64            `json:"pValue,omitempty"`
 }
 
 var ErrInvalidCatalogWorkbook = errors.New("file Excel tidak valid")
@@ -45,9 +46,9 @@ func catalogHeaders(kind string) ([]string, error) {
 	case "subjects":
 		return []string{"kode_mapel", "mata_pelajaran", "jenis_mapel"}, nil
 	case "items":
-		return []string{"id_butir", "kode_mapel", "bentuk_soal", "skor_maksimum", "kj", "measure", "rubrik", "kategori_measure", "jumlah_opsi"}, nil
+		return []string{"id_butir", "kode_mapel", "bentuk_soal", "skor_maksimum", "kj", "measure", "rubrik", "kategori_measure", "jumlah_opsi", "p_value"}, nil
 	case CatalogWorkbookItemUpdate:
-		return []string{"id_butir", "kj", "measure", "kategori_measure"}, nil
+		return []string{"id_butir", "kj", "measure", "kategori_measure", "p_value"}, nil
 	default:
 		return nil, errors.New("jenis impor tidak dikenal")
 	}
@@ -89,6 +90,7 @@ func (s *Service) CatalogWorkbookTemplate(ctx context.Context, kind string) ([]b
 			"kj: ikuti format kunci jawaban dan jumlah opsi butir.",
 			"measure: gunakan angka bulat atau desimal, misalnya 0, -2, 1.25, atau -1,25.",
 			"kategori_measure: Sukar, Sedang, atau Mudah.",
+			"p_value: angka antara 0 dan 1, misalnya 0,35 atau 0.35. Sel kosong mempertahankan nilai saat ini.",
 			guide[3],
 		}
 	case "subjects":
@@ -105,6 +107,7 @@ func (s *Service) CatalogWorkbookTemplate(ctx context.Context, kind string) ([]b
 			"kj: wajib maksimal 8000 karakter. PG: satu label (A); MCMA: nomor opsi unik tanpa pemisah (135 berarti opsi 1, 3, dan 5; setiap digit adalah satu nomor opsi 1–9); BS: B/S tanpa pemisah sebanyak jumlah_opsi (SBSBS). Label harus sesuai jumlah_opsi.",
 			"measure: opsional, angka bulat/desimal positif atau negatif; contoh 0, -2, 1.25, -1,25. Kosong berarti belum ada nilai; nol tetap disimpan. Jangan gunakan pemisah ribuan.",
 			"kategori_measure: Sukar, Sedang, atau Mudah; dipilih manual, tidak ditentukan oleh angka measure. Boleh kosong untuk data yang belum dikategorikan.",
+			"p_value: opsional, angka antara 0 dan 1; contoh 0, 0.35, atau 0,35.",
 			"Butir baru berstatus Tersedia. Alokasi ke proyek dilakukan melalui konfigurasi proyek.",
 		)
 		catalog, err := s.store.ListSubjects(ctx)
@@ -153,11 +156,14 @@ func (s *Service) ImportCatalogWorkbook(ctx context.Context, kind string, data [
 		return result, fmt.Errorf("%w: maksimal 5000 baris data", ErrInvalidCatalogWorkbook)
 	}
 	if kind == CatalogWorkbookItemUpdate {
+		if reflect.DeepEqual(rows[0], headers[:4]) {
+			headers = headers[:4]
+		}
 		return s.updateCatalogWorkbookItems(ctx, f, rows, headers, apply)
 	}
 	// Older templates remain readable, but new choice items still require jumlah_opsi.
-	if kind == "items" && (reflect.DeepEqual(rows[0], headers[:7]) || reflect.DeepEqual(rows[0], headers[:8])) {
-		headers = headers[:len(rows[0])]
+	if size := len(rows[0]); kind == "items" && size >= 7 && size < len(headers) && reflect.DeepEqual(rows[0], headers[:size]) {
+		headers = headers[:size]
 	}
 	if kind == "subjects" && reflect.DeepEqual(rows[0], headers[:2]) {
 		headers = headers[:2]
@@ -290,6 +296,10 @@ func (s *Service) ImportCatalogWorkbook(ctx context.Context, kind string, data [
 			if categoryErr != nil {
 				problem(n+1, "kategori_measure", cell(row, 7), categoryErr.Error())
 			}
+			pValue, pValueErr := domain.ParsePValue(cell(row, 9))
+			if pValueErr != nil {
+				problem(n+1, "p_value", cell(row, 9), pValueErr.Error())
+			}
 			rubricText := cell(row, 6)
 			if len([]rune(rubricText)) > 8000 {
 				problem(n+1, "rubrik", "", "rubrik maksimal 8000 karakter")
@@ -302,9 +312,9 @@ func (s *Service) ImportCatalogWorkbook(ctx context.Context, kind string, data [
 			}
 			now := time.Now().UTC()
 			items = append(items, domain.Item{ID: id, SubjectCode: sub.Code, SubjectName: sub.Name,
-				QuestionType: questionType, MaxScore: score, OptionCount: optionCount, KJ: key, Measure: measure, MeasureCategory: category, Rubric: rubric, UsageStatus: domain.ItemAvailable,
+				QuestionType: questionType, MaxScore: score, OptionCount: optionCount, KJ: key, Measure: measure, MeasureCategory: category, PValue: pValue, Rubric: rubric, UsageStatus: domain.ItemAvailable,
 				ProjectHistory: []domain.ItemProjectUsage{}, CreatedAt: now, UpdatedAt: now})
-			result.Rows = append(result.Rows, CatalogWorkbookRow{Row: n + 1, Code: sub.Code, Name: sub.Name, ItemID: id, QuestionType: questionType, MaxScore: score, OptionCount: optionCount, KJ: key, Measure: measure, MeasureCategory: category})
+			result.Rows = append(result.Rows, CatalogWorkbookRow{Row: n + 1, Code: sub.Code, Name: sub.Name, ItemID: id, QuestionType: questionType, MaxScore: score, OptionCount: optionCount, KJ: key, Measure: measure, MeasureCategory: category, PValue: pValue})
 		}
 		if result.Count == 0 {
 			problem(2, "baris", "", "isi minimal satu baris data")

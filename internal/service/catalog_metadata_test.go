@@ -1,9 +1,11 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
+	"github.com/xuri/excelize/v2"
 	"standard-setting/backend/internal/domain"
 )
 
@@ -41,6 +43,42 @@ func TestCatalogWorkbookMetadataRoundTrip(t *testing.T) {
 }
 
 func metadataFloat(value float64) *float64 { return &value }
+
+func TestCatalogWorkbookPValueAcceptsOptionalDecimalsAndRejectsWholeBatch(t *testing.T) {
+	st := &catalogImportMemory{subjects: []domain.Subject{{Code: "MAT", Name: "Matematika"}}, items: map[string]domain.Item{}}
+	s := New(st, nil, "")
+	ctx := context.Background()
+	book, err := excelize.OpenReader(bytes.NewReader(catalogWorkbook(t, "items",
+		[]any{"ZERO", "MAT", "essay", 4, "Kunci"},
+		[]any{"COMMA", "MAT", "essay", 4, "Kunci"},
+		[]any{"EMPTY", "MAT", "essay", 4, "Kunci"},
+	)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer book.Close()
+	book.SetCellStr("Data", "J1", "p_value")
+	book.SetCellValue("Data", "J2", 0)
+	book.SetCellStr("Data", "J3", "0,35")
+	book.SetCellStr("Data", "J4", "1,01")
+	result, err := s.ImportCatalogWorkbook(ctx, "items", workbookBytes(t, book), true)
+	if err != nil || result.Applied || len(st.items) != 0 || len(result.Errors) != 1 || result.Errors[0].Column != "p_value" {
+		t.Fatalf("invalid P-Value was not rejected atomically: %+v %v", result, err)
+	}
+	book.SetCellStr("Data", "J4", "")
+	result, err = s.ImportCatalogWorkbook(ctx, "items", workbookBytes(t, book), true)
+	if err != nil || !result.Applied || len(result.Rows) != 3 {
+		t.Fatalf("valid P-Value workbook did not apply: %+v %v", result, err)
+	}
+	for i, id := range []string{"ZERO", "COMMA", "EMPTY"} {
+		want := []*float64{metadataFloat(0), metadataFloat(.35), nil}[i]
+		for _, value := range []*float64{st.items[id].PValue, result.Rows[i].PValue} {
+			if (value == nil) != (want == nil) || (value != nil && *value != *want) {
+				t.Fatalf("item %s: P-Value=%v expected %v", id, value, want)
+			}
+		}
+	}
+}
 
 func TestCatalogWorkbookRejectsMissingKeyAndInvalidMeasureAtomically(t *testing.T) {
 	for _, tc := range []struct{ key, measure, column string }{

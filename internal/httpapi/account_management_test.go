@@ -19,6 +19,7 @@ func TestAccountManagementRoutesRequireAdminMiddleware(t *testing.T) {
 		{"GET", "/users"}, {"POST", "/users"}, {"PATCH", "/users/participant"},
 		{"PUT", "/users/admin"}, {"DELETE", "/users/participant"}, {"PATCH", "/users/participant/active"},
 		{"POST", "/users/participant/reset-password"}, {"PUT", "/users/viewer/monitoring-project"},
+		{"POST", "/projects/project/subjects/MAT/accounts/deactivate"},
 	} {
 		response, err := app.Test(httptest.NewRequest(route.method, route.path, nil))
 		if err != nil {
@@ -39,6 +40,8 @@ func TestAccountManagementRejectsMalformedPayloadBeforeMutation(t *testing.T) {
 		{"DELETE", "/users/participant?confirmation=HAPUS%20PESERTA", ""}, {"DELETE", "/users/participant?projectVersion=2", ""},
 		{"PUT", "/users/admin", `{"name":`}, {"PUT", "/users/viewer/monitoring-project", `{}`},
 		{"PUT", "/users/viewer/monitoring-project", `{"projectId":null}`},
+		{"POST", "/projects/project/subjects/MAT/accounts/deactivate", `{"projectVersion":1}`},
+		{"POST", "/projects/project/subjects/MAT/accounts/deactivate", `{"confirmation":"NONAKTIFKAN AKUN"}`},
 	} {
 		req := httptest.NewRequest(route.method, route.path, strings.NewReader(route.body))
 		req.Header.Set("Content-Type", "application/json")

@@ -136,19 +136,23 @@ func (st *catalogMetadataStore) ListItems(context.Context, string, string, bool)
 	return st.items, nil
 }
 
-func TestAdminItemMetadataRequiresKJAndRoundTripsNumericMeasure(t *testing.T) {
+func TestAdminItemMetadataRequiresKJAndRoundTripsNumericalFields(t *testing.T) {
 	for _, tc := range []struct {
 		name, metadata string
 		status         int
 		wantKey        string
 		wantMeasure    any
+		wantPValue     any
 	}{
-		{"negative", `"kj":" A ","measure":-1.25,"optionCount":4`, 200, "A", -1.25},
-		{"zero", `"kj":"B","measure":0,"optionCount":4`, 200, "B", 0.0},
-		{"absent measure", `"kj":"A","optionCount":4`, 200, "A", nil},
-		{"missing key", `"measure":2`, 409, "", nil},
-		{"blank key", `"kj":"  ","measure":-2`, 409, "", nil},
-		{"non-numeric measure", `"kj":"A","measure":"abc"`, 422, "", nil},
+		{"negative measure", `"kj":" A ","measure":-1.25,"optionCount":4,"pValue":1`, 200, "A", -1.25, 1.0},
+		{"zero metadata", `"kj":"B","measure":0,"optionCount":4,"pValue":0`, 200, "B", 0.0, 0.0},
+		{"absent metadata", `"kj":"A","optionCount":4`, 200, "A", nil, nil},
+		{"missing key", `"measure":2`, 409, "", nil, nil},
+		{"blank key", `"kj":"  ","measure":-2`, 409, "", nil, nil},
+		{"non-numeric measure", `"kj":"A","measure":"abc"`, 422, "", nil, nil},
+		{"negative p-value", `"kj":"A","optionCount":4,"pValue":-0.01`, 409, "", nil, nil},
+		{"p-value exceeds one", `"kj":"A","optionCount":4,"pValue":1.01`, 409, "", nil, nil},
+		{"non-numeric p-value", `"kj":"A","optionCount":4,"pValue":"0,5"`, 422, "", nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			st := &catalogMetadataStore{}
@@ -192,7 +196,7 @@ func TestAdminItemMetadataRequiresKJAndRoundTripsNumericMeasure(t *testing.T) {
 				} else {
 					json.Unmarshal(payload.Data, &item)
 				}
-				if item["kj"] != tc.wantKey || item["measure"] != tc.wantMeasure {
+				if item["kj"] != tc.wantKey || item["measure"] != tc.wantMeasure || item["pValue"] != tc.wantPValue {
 					t.Fatalf("metadata lost on %s: %+v", path, item)
 				}
 			}

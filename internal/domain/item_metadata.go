@@ -9,12 +9,14 @@ import (
 )
 
 var measurePattern = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)(?:[eE][+-]?[0-9]+)?$`)
+var errInvalidPValue = errors.New("P-Value harus angka antara 0 dan 1")
 
 type ItemMetadataUpdate struct {
 	ItemID          string
 	KJ              string
 	Measure         *float64
 	MeasureCategory string
+	PValue          *float64
 }
 
 // Categories are chosen by the administrator, never inferred from the numeric measure.
@@ -57,6 +59,24 @@ func ValidateItemMetadata(key string, measure *float64) error {
 	}
 	if measure != nil && (math.IsNaN(*measure) || math.IsInf(*measure, 0)) {
 		return errors.New("Measure harus angka yang valid dan berhingga")
+	}
+	return nil
+}
+
+func ParsePValue(value string) (*float64, error) {
+	number, err := ParseMeasure(value)
+	if err != nil {
+		return nil, errInvalidPValue
+	}
+	if err := ValidatePValue(number); err != nil {
+		return nil, err
+	}
+	return number, nil
+}
+
+func ValidatePValue(value *float64) error {
+	if value != nil && (math.IsNaN(*value) || *value < 0 || *value > 1) {
+		return errInvalidPValue
 	}
 	return nil
 }

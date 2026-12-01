@@ -63,7 +63,7 @@ func loginKey(kind, value string) string {
 	return "ss:login:" + kind + ":" + hex.EncodeToString(sum[:])
 }
 func (r *Redis) ReserveLogin(ctx context.Context, username, ip string) (time.Duration, error) {
-	retry, err := reserveLogin.Run(ctx, r.client, []string{loginKey("user", username), loginKey("ip", ip)}, (15 * time.Minute).Milliseconds(), 5, 20).Int64()
+	retry, err := reserveLogin.Run(ctx, r.client, []string{loginKey("user", username), loginKey("ip", ip)}, (5 * time.Minute).Milliseconds(), 5, 300).Int64()
 	return time.Duration(retry) * time.Millisecond, err
 }
 func (r *Redis) ResetLogin(ctx context.Context, username string) error {

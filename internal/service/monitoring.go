@@ -162,6 +162,8 @@ func (s *Service) monitoringRound(ctx context.Context, projectID, subjectCode st
 		}
 		for id, item := range frozen {
 			if contains(subject.ItemIDs, id) {
+				catalog := byItem[id]
+				item.Measure, item.MeasureCategory, item.PValue = catalog.Measure, catalog.MeasureCategory, catalog.PValue
 				byItem[id] = item
 			}
 		}
@@ -306,7 +308,7 @@ func (s *Service) monitoringRound(ctx context.Context, projectID, subjectCode st
 		}
 	}
 	if result.Statistics != nil {
-		result.Statistics.ProjectionPercent = p.PassConversion.ProjectedPassPercentage(
+		result.Statistics.ProjectionPercent, result.Statistics.ProjectionScore = p.PassConversion.ProjectedPassResult(
 			subject.Code, result.Statistics, result.AngoffReview.MeanRaw, float64(result.AngoffReview.MaxPoints),
 		)
 	}

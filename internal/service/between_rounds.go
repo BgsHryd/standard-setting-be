@@ -45,6 +45,7 @@ type RoundOutcome struct {
 	MaxScore          *float64                    `json:"maxScore"`
 	NBKScore          *float64                    `json:"nbkScore"`
 	ProjectionPercent *float64                    `json:"projectionPercent"`
+	ProjectionScore   *int                        `json:"projectionScore,omitempty"`
 	ProjectionCount   int                         `json:"projectionCount"`
 }
 
@@ -127,7 +128,8 @@ func frozenRoundOutcome(snap domain.RoundSnapshot, user string) RoundOutcome {
 
 func (s *Service) roundResults(ctx context.Context, user string, p domain.Project, subject domain.ProjectSubject, current domain.Round, history []domain.Round) (*RoundReview, []RoundOutcome, error) {
 	outcomes := []RoundOutcome{}
-	var review *RoundReview
+	var latest *domain.RoundSnapshot
+	histories := map[string][]RoundItemHistory{}
 	var batches []domain.ImpactBatch
 	if st, ok := s.store.(impactSummaryStore); ok && p.PassConversion == nil {
 		var err error
@@ -156,7 +158,7 @@ func (s *Service) roundResults(ctx context.Context, user string, p domain.Projec
 		if out.MaxScore != nil {
 			maximum = *out.MaxScore
 		}
-		out.ProjectionPercent = p.PassConversion.ProjectedPassPercentage(subject.Code, &snap.Statistics, raw, maximum)
+		out.ProjectionPercent, out.ProjectionScore = p.PassConversion.ProjectedPassResult(subject.Code, &snap.Statistics, raw, maximum)
 		var newest time.Time
 		for _, batch := range batches {
 			for _, aggregate := range batch.Subjects {
@@ -167,19 +169,26 @@ func (s *Service) roundResults(ctx context.Context, user string, p domain.Projec
 			}
 		}
 		outcomes = append(outcomes, out)
-		items := []RoundReviewItem{}
-		for _, id := range subject.ItemIDs {
-			if _, ok := snap.ItemStatistics[id]; !ok {
-				continue
-			}
-			f := snapshotReviewItem(snap, id, user)
-			// Ordering anonymous points by value avoids linking the same panelist across items.
-			sort.Float64s(f.Values)
-			items = append(items, f)
+		latest = round.FinalSnapshot
+		if user != "" {
+			appendRoundItemHistory(histories, snap, user)
 		}
-		review = &RoundReview{RoundOutcome: out, Items: items}
 	}
-	return review, outcomes, nil
+	if latest == nil {
+		return nil, outcomes, nil
+	}
+	items := []RoundReviewItem{}
+	for _, id := range subject.ItemIDs {
+		if _, ok := latest.ItemStatistics[id]; !ok {
+			continue
+		}
+		f := snapshotReviewItem(*latest, id, user)
+		// Ordering anonymous points by value avoids linking the same panelist across items.
+		sort.Float64s(f.Values)
+		f.History = histories[id]
+		items = append(items, f)
+	}
+	return &RoundReview{RoundOutcome: outcomes[len(outcomes)-1], Items: items}, outcomes, nil
 }
 
 func (s *Service) writablePanelistRound(ctx context.Context, id string, number, revision int) (domain.Project, domain.ProjectSubject, domain.Round, error) {

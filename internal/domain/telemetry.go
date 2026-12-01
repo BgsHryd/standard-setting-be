@@ -11,6 +11,7 @@ type PanelistTelemetry struct {
 	SubjectCode         string    `json:"subjectCode" bson:"subjectCode"`
 	RoundNumber         int       `json:"roundNumber" bson:"roundNumber"`
 	RoundRevision       int       `json:"roundRevision" bson:"roundRevision"`
+	ItemNumber          int       `json:"itemNumber,omitempty" bson:"itemNumber,omitempty"`
 	State               string    `json:"state" bson:"state"`
 	Failures            int       `json:"failures" bson:"failures"`
 	MedianMs            float64   `json:"medianMs" bson:"medianMs"`

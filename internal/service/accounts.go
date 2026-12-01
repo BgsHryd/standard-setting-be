@@ -250,23 +250,81 @@ func (s *Service) SetUserActiveAs(ctx context.Context, id string, active bool, a
 	}
 	return s.setUserActive(ctx, id, active, actor)
 }
+
+// DeactivateSubjectAccounts revokes access for the selected roster. Slots and
+// assessment records remain attached to the original accounts.
+func (s *Service) DeactivateSubjectAccounts(ctx context.Context, projectID, subjectCode string, version int, actor string) ([]string, error) {
+	var deactivated []string
+	err := s.store.WithTransaction(ctx, func(tx context.Context) error {
+		if _, err := s.accountManagerRole(tx, actor); err != nil {
+			return err
+		}
+		project, err := s.store.GetProject(tx, projectID)
+		if err != nil {
+			return err
+		}
+		if project.Version != version {
+			return errors.New("konfigurasi sudah berubah. Muat ulang sebelum menonaktifkan akun")
+		}
+		ensureSlots(&project)
+		subject, err := subjectOf(project, subjectCode)
+		if err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalidManagedAccount, err)
+		}
+		roster := make(map[string]domain.Role, len(subject.Slots))
+		for _, slot := range subject.Slots {
+			if slot.UserID != "" && isParticipantRole(slot.Role) {
+				roster[slot.UserID] = slot.Role
+			}
+		}
+		users, err := s.store.ListUsers(tx, project.ID)
+		if err != nil {
+			return err
+		}
+		if err := s.store.TouchProject(tx, project.ID); err != nil {
+			return err
+		}
+		deactivated = []string{}
+		for _, user := range users {
+			if role, assigned := roster[user.ID]; !assigned || role != user.Role || user.ProjectID != project.ID ||
+				user.SubjectCode != subject.Code || !user.Active || user.Removed {
+				continue
+			}
+			if err := s.updateUserActive(tx, user, false, actor); err != nil {
+				return err
+			}
+			deactivated = append(deactivated, user.ID)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return deactivated, nil
+}
+
 func (s *Service) setUserActive(ctx context.Context, id string, active bool, actor string) error {
 	return s.store.WithTransaction(ctx, func(tx context.Context) error {
 		u, err := s.credentialMutationAccount(tx, id, actor)
 		if err != nil {
 			return err
 		}
-		if u.Active != active {
-			u.AuthVersion++
-		}
-		u.Active = active
-		u.UpdatedAt = time.Now().UTC()
-		if err = s.store.SaveUser(tx, u); err != nil {
-			return err
-		}
-		return s.recordAudit(tx, actor, id, u.ProjectID, "user_active_update")
+		return s.updateUserActive(tx, u, active, actor)
 	})
 }
+
+func (s *Service) updateUserActive(ctx context.Context, u domain.User, active bool, actor string) error {
+	if u.Active != active {
+		u.AuthVersion++
+	}
+	u.Active = active
+	u.UpdatedAt = time.Now().UTC()
+	if err := s.store.SaveUser(ctx, u); err != nil {
+		return err
+	}
+	return s.recordAudit(ctx, actor, u.ID, u.ProjectID, "user_active_update")
+}
+
 func (s *Service) ResetPassword(ctx context.Context, id string) error {
 	return s.resetPassword(ctx, id, "")
 }

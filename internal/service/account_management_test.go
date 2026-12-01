@@ -110,6 +110,53 @@ func accountManagementFixture() (*Service, *accountManagementStore) {
 	st := &accountManagementStore{project: p, users: map[string]domain.User{"pic": {ID: "pic", Username: "pic.user", Name: "PIC", Role: domain.RolePICMapel, ProjectID: "p", SubjectCode: "MAT", SlotID: "pic-slot", Active: true}, "panel": {ID: "panel", Username: "panel.user", Name: "Panelist", Role: domain.RolePanelist, ProjectID: "p", SubjectCode: "MAT", SlotID: "panel-slot", Active: true, PasswordHash: "changed-password-hash", AuthVersion: 3}}}
 	return New(st, nil, "initial-test-password"), st
 }
+
+func TestDeactivateSubjectAccountsRevokesOnlySelectedRoster(t *testing.T) {
+	ctx := context.Background()
+	s, st := accountManagementFixture()
+	st.users["staff"] = domain.User{ID: "staff", Active: true, Role: domain.RoleAdmin}
+	st.users["viewer"] = domain.User{ID: "viewer", Active: true, Role: domain.RoleUserMonitoring, ProjectID: "p", SubjectCode: "MAT"}
+	st.users["foreign"] = domain.User{ID: "foreign", Active: true, Role: domain.RolePanelist, ProjectID: "p", SubjectCode: "IPA"}
+	st.users["unassigned"] = domain.User{ID: "unassigned", Active: true, Role: domain.RolePanelist, ProjectID: "p", SubjectCode: "MAT"}
+	st.users["outside"] = domain.User{ID: "outside", Active: true, Role: domain.RolePanelist, ProjectID: "other", SubjectCode: "MAT"}
+	st.project.Subjects[0].Slots = append(st.project.Subjects[0].Slots,
+		domain.PersonnelSlot{ID: "bad-slot-1", Role: domain.RolePanelist, UserID: "viewer"},
+		domain.PersonnelSlot{ID: "bad-slot-2", Role: domain.RolePanelist, UserID: "foreign"},
+		domain.PersonnelSlot{ID: "bad-slot-3", Role: domain.RolePanelist, UserID: "outside"},
+	)
+	originalProject, _ := json.Marshal(st.project)
+	if ids, err := s.DeactivateSubjectAccounts(ctx, "p", "MAT", 3, "staff"); err == nil || len(ids) > 0 {
+		t.Fatal("stale project version accepted")
+	}
+	if _, err := s.DeactivateSubjectAccounts(ctx, "p", "MAT", 4, "viewer"); !errors.Is(err, ErrAccountAccessDenied) {
+		t.Fatalf("monitoring account could deactivate participants: %v", err)
+	}
+	st.failAudit = true
+	if ids, err := s.DeactivateSubjectAccounts(ctx, "p", "MAT", 4, "staff"); err == nil || len(ids) > 0 || !st.users["panel"].Active || !st.users["pic"].Active {
+		t.Fatal("failed audit did not roll back deactivation")
+	}
+	st.failAudit = false
+	ids, err := s.DeactivateSubjectAccounts(ctx, "p", "MAT", 4, "staff")
+	if err != nil || len(ids) != 2 || !contains(ids, "pic") || !contains(ids, "panel") || len(st.audits) != 2 {
+		t.Fatalf("unexpected deactivation result: %v, %v", ids, err)
+	}
+	panelist, pic := st.users["panel"], st.users["pic"]
+	if panelist.Active || panelist.Removed || panelist.AuthVersion != 4 || panelist.PasswordHash != "changed-password-hash" || pic.Active || pic.Removed || pic.AuthVersion != 1 {
+		t.Fatalf("wrong account status or credentials: %+v %+v", panelist, pic)
+	}
+	for _, id := range []string{"staff", "viewer", "foreign", "unassigned", "outside"} {
+		if !st.users[id].Active {
+			t.Errorf("account outside the selected roster was deactivated: %s", id)
+		}
+	}
+	if currentProject, _ := json.Marshal(st.project); string(currentProject) != string(originalProject) {
+		t.Fatal("deactivation changed project structure")
+	}
+	if ids, err := s.DeactivateSubjectAccounts(ctx, "p", "MAT", 4, "staff"); err != nil || len(ids) != 0 || len(st.audits) != 2 {
+		t.Fatalf("retry affected inactive accounts: %v %v", ids, err)
+	}
+}
+
 func TestAccountManagementUsernameEditPreservesPasswordAndRoster(t *testing.T) {
 	s, st := accountManagementFixture()
 	u, err := s.UpdateParticipantAccount(context.Background(), "panel", ParticipantAccountEdit{ProjectVersion: 4, Name: "New name", Username: " NEW.USER "}, "admin")

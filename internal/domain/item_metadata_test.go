@@ -57,17 +57,19 @@ func TestItemMetadataRequiresKeyAndFiniteMeasure(t *testing.T) {
 
 func TestItemMetadataPersistsInBSONButIsNotSharedWithPanelistJSON(t *testing.T) {
 	measure := -1.25
-	item := Item{ID: "MAT-NEW", KJ: "A,C", Measure: &measure}
+	pValue := 0.0
+	item := Item{ID: "MAT-NEW", KJ: "A,C", Measure: &measure, PValue: &pValue}
 	data, err := bson.Marshal(item)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var restored Item
-	if err := bson.Unmarshal(data, &restored); err != nil || restored.KJ != "A,C" || restored.Measure == nil || *restored.Measure != -1.25 {
+	if err := bson.Unmarshal(data, &restored); err != nil || restored.KJ != "A,C" || restored.Measure == nil || *restored.Measure != -1.25 ||
+		restored.PValue == nil || *restored.PValue != 0 {
 		t.Fatalf("BSON round trip: %+v %v", restored, err)
 	}
 	shared, err := json.Marshal(item)
-	if err != nil || strings.Contains(string(shared), `"kj"`) || strings.Contains(string(shared), `"measure"`) {
+	if err != nil || strings.Contains(string(shared), `"kj"`) || strings.Contains(string(shared), `"measure"`) || strings.Contains(string(shared), `"pValue"`) {
 		t.Fatalf("shared JSON leaked administrative metadata: %s %v", shared, err)
 	}
 }

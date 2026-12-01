@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"time"
 
@@ -19,6 +20,7 @@ const TelemetryMinAnswerSamples = 5
 type TelemetryInput struct {
 	RoundNumber         int       `json:"roundNumber"`
 	RoundRevision       int       `json:"roundRevision"`
+	ItemID              string    `json:"itemId,omitempty"`
 	State               string    `json:"state"`
 	Failures            int       `json:"failures"`
 	MedianMs            float64   `json:"medianMs"`
@@ -76,6 +78,13 @@ func (s *Service) RecordTelemetry(ctx context.Context, userID string, input Tele
 		if err != nil || !contains(sub.PanelistUserIDs, u.ID) {
 			return errors.New("panelis tidak ditugaskan pada proyek/mapel ini")
 		}
+		itemNumber := 0
+		if input.ItemID != "" {
+			itemNumber = slices.Index(sub.ItemIDs, input.ItemID) + 1
+			if itemNumber == 0 {
+				return errors.New("butir tidak ditugaskan pada mapel ini")
+			}
+		}
 		if sub.PracticeStatus == "open" || sub.FinalNBK != nil {
 			return errors.New("telemetri hanya tersedia pada penilaian nyata yang aktif")
 		}
@@ -114,6 +123,7 @@ func (s *Service) RecordTelemetry(ctx context.Context, userID string, input Tele
 			SubjectCode:         u.SubjectCode,
 			RoundNumber:         r.Number,
 			RoundRevision:       domain.RoundRevision(r),
+			ItemNumber:          itemNumber,
 			State:               input.State,
 			Failures:            input.Failures,
 			MedianMs:            input.MedianMs,

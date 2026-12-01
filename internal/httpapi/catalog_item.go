@@ -15,12 +15,14 @@ type catalogItemDTO struct {
 	KJ              string   `json:"kj"`
 	Measure         *float64 `json:"measure"`
 	MeasureCategory string   `json:"measureCategory"`
+	PValue          *float64 `json:"pValue"`
 	CanDelete       bool     `json:"canDelete"`
 }
 
 func adminItem(item domain.Item) catalogItemDTO {
 	return catalogItemDTO{
 		Item: item, KJ: item.KJ, Measure: item.Measure, MeasureCategory: item.MeasureCategory,
+		PValue:    item.PValue,
 		CanDelete: item.CanDeleteFromCatalog(),
 	}
 }

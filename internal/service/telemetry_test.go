@@ -157,3 +157,21 @@ func TestTelemetryAcceptsConfiguredLaterRound(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTelemetryResolvesOpenItemFromAllocatedOrder(t *testing.T) {
+	s, m := telemetryFixture()
+	m.project.Subjects[0].ItemIDs = []string{"z", "a"}
+	input := TelemetryInput{RoundNumber: 1, RoundRevision: 1, State: "online", ItemID: "a"}
+	row, err := s.RecordTelemetry(context.Background(), "u", input)
+	if err != nil || row.ItemNumber != 2 {
+		t.Fatalf("item number must follow form order: %+v %v", row, err)
+	}
+	input.ItemID = "another-subject"
+	if _, err := s.RecordTelemetry(context.Background(), "u", input); err == nil {
+		t.Fatal("accepted item outside the panelist's allocation")
+	}
+	rows, err := s.TelemetryForRound(context.Background(), "p", "MAT", 1, 1)
+	if err != nil || rows["u"].ItemNumber != 2 {
+		t.Fatalf("invalid input altered the last observed item: %+v %v", rows, err)
+	}
+}

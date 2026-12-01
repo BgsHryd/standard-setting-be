@@ -19,6 +19,7 @@ func (h *Handler) registerAccountManagementRoutes(admin fiber.Router, adminRole 
 	admin.Patch("/users/:id/active", adminRole, h.userActive)
 	admin.Post("/users/:id/reset-password", adminRole, h.resetPassword)
 	admin.Put("/users/:id/monitoring-project", adminRole, h.setMonitoringProject)
+	admin.Post("/projects/:id/subjects/:subjectCode/accounts/deactivate", adminRole, h.deactivateSubjectAccounts)
 }
 func accountMutationError(c *fiber.Ctx, err error) error {
 	switch {
@@ -32,6 +33,25 @@ func accountMutationError(c *fiber.Ctx, err error) error {
 		return errorResponse(c, fiber.StatusConflict, err.Error())
 	}
 }
+
+func (h *Handler) deactivateSubjectAccounts(c *fiber.Ctx) error {
+	var input struct {
+		Confirmation   string `json:"confirmation"`
+		ProjectVersion *int   `json:"projectVersion"`
+	}
+	if c.BodyParser(&input) != nil || input.Confirmation != "NONAKTIFKAN AKUN" || input.ProjectVersion == nil || *input.ProjectVersion < 0 {
+		return errorResponse(c, 422, "konfirmasi dan versi proyek wajib diisi")
+	}
+	if err := h.requireService(c); err != nil {
+		return err
+	}
+	ids, err := h.service.DeactivateSubjectAccounts(c.UserContext(), c.Params("id"), c.Params("subjectCode"), *input.ProjectVersion, getClaims(c).Subject)
+	if err != nil {
+		return accountMutationError(c, err)
+	}
+	return success(c, fiber.Map{"userIds": ids})
+}
+
 func (h *Handler) listUsers(c *fiber.Ctx) error {
 	if err := h.requireService(c); err != nil {
 		return err
