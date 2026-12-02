@@ -90,7 +90,7 @@ func (s *Service) CatalogWorkbookTemplate(ctx context.Context, kind string) ([]b
 			"kj: ikuti format kunci jawaban dan jumlah opsi butir.",
 			"measure: gunakan angka bulat atau desimal, misalnya 0, -2, 1.25, atau -1,25.",
 			"kategori_measure: Sukar, Sedang, atau Mudah.",
-			"p_value: angka lebih dari 0, misalnya 0,35 atau 2,5. Sel kosong mempertahankan nilai saat ini.",
+			"p_value: angka 0 atau lebih, misalnya 0, 0,35, atau 2,5. Sel kosong mempertahankan nilai saat ini.",
 			guide[3],
 		}
 	case "subjects":
@@ -107,7 +107,7 @@ func (s *Service) CatalogWorkbookTemplate(ctx context.Context, kind string) ([]b
 			"kj: wajib maksimal 8000 karakter. PG: satu label (A); MCMA: nomor opsi unik tanpa pemisah (135 berarti opsi 1, 3, dan 5; setiap digit adalah satu nomor opsi 1–9); BS: B/S tanpa pemisah sebanyak jumlah_opsi (SBSBS). Label harus sesuai jumlah_opsi.",
 			"measure: opsional, angka bulat/desimal positif atau negatif; contoh 0, -2, 1.25, -1,25. Kosong berarti belum ada nilai; nol tetap disimpan. Jangan gunakan pemisah ribuan.",
 			"kategori_measure: Sukar, Sedang, atau Mudah; dipilih manual, tidak ditentukan oleh angka measure. Boleh kosong untuk data yang belum dikategorikan.",
-			"p_value: opsional, angka lebih dari 0, misalnya 0,35 atau 2,5.",
+			"p_value: opsional, angka 0 atau lebih, misalnya 0, 0,35, atau 2,5.",
 			"Butir baru berstatus Tersedia. Alokasi ke proyek dilakukan melalui konfigurasi proyek.",
 		)
 		catalog, err := s.store.ListSubjects(ctx)

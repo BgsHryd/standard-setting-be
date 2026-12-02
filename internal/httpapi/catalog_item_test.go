@@ -146,7 +146,7 @@ func TestAdminItemMetadataRequiresKJAndRoundTripsNumericalFields(t *testing.T) {
 	}{
 		{"negative measure", `"kj":" A ","measure":-1.25,"optionCount":4,"pValue":1`, 200, "A", -1.25, 1.0},
 		{"zero measure and small positive p-value", `"kj":"B","measure":0,"optionCount":4,"pValue":0.000001`, 200, "B", 0.0, 0.000001},
-		{"zero p-value", `"kj":"A","optionCount":4,"pValue":0`, 409, "", nil, nil},
+		{"zero p-value", `"kj":"A","optionCount":4,"pValue":0`, 200, "A", nil, 0.0},
 		{"absent metadata", `"kj":"A","optionCount":4`, 200, "A", nil, nil},
 		{"missing key", `"measure":2`, 409, "", nil, nil},
 		{"blank key", `"kj":"  ","measure":-2`, 409, "", nil, nil},
@@ -205,9 +205,9 @@ func TestAdminItemMetadataRequiresKJAndRoundTripsNumericalFields(t *testing.T) {
 	}
 }
 
-func TestAdminItemMetadataCanPreserveLegacyZeroPValue(t *testing.T) {
-	zero := 0.0
-	old := domain.Item{ID: "MAT-OLD", SubjectCode: "MAT", SubjectName: "Matematika", QuestionType: domain.QuestionTypePG, MaxScore: 1, KJ: "A", UsageStatus: domain.ItemAvailable, PValue: &zero}
+func TestAdminItemMetadataCanUpdatePValueToZero(t *testing.T) {
+	previous := 0.35
+	old := domain.Item{ID: "MAT-OLD", SubjectCode: "MAT", SubjectName: "Matematika", QuestionType: domain.QuestionTypePG, MaxScore: 1, KJ: "A", UsageStatus: domain.ItemAvailable, PValue: &previous}
 	st := &catalogMetadataStore{items: []domain.Item{old}}
 	h := &Handler{service: service.New(st, nil, "")}
 	app := fiber.New()
