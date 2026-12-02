@@ -150,9 +150,6 @@ func (s *Service) UpsertItems(ctx context.Context, items []domain.Item) error {
 			if err := domain.ValidateItemMetadata(item.KJ, item.Measure); err != nil {
 				return err
 			}
-			if err := domain.ValidatePValue(item.PValue); err != nil {
-				return err
-			}
 			if item.ID == "" || item.SubjectCode == "" || item.SubjectName == "" || seen[item.ID] {
 				return errors.New("ID butir/mapel wajib diisi dan ID tidak boleh ganda")
 			}
@@ -181,6 +178,11 @@ func (s *Service) UpsertItems(ctx context.Context, items []domain.Item) error {
 			old, err := s.store.GetItem(tx, item.ID)
 			if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
 				return err
+			}
+			// Keep a stored zero when the administrator edits other metadata.
+			keepsLegacyZero := err == nil && old.PValue != nil && *old.PValue == 0 && item.PValue != nil && *item.PValue == 0
+			if validationErr := domain.ValidatePValue(item.PValue); validationErr != nil && !keepsLegacyZero {
+				return validationErr
 			}
 			requireOptions := err != nil || old.OptionCount != nil || old.QuestionType != item.QuestionType
 			if err := domain.ValidateItemOptions(item.QuestionType, item.OptionCount, item.KJ, requireOptions); err != nil {

@@ -49,7 +49,7 @@ func TestCatalogWorkbookPValueAcceptsOptionalDecimalsAndRejectsWholeBatch(t *tes
 	s := New(st, nil, "")
 	ctx := context.Background()
 	book, err := excelize.OpenReader(bytes.NewReader(catalogWorkbook(t, "items",
-		[]any{"ZERO", "MAT", "essay", 4, "Kunci"},
+		[]any{"ABOVE-ONE", "MAT", "essay", 4, "Kunci"},
 		[]any{"COMMA", "MAT", "essay", 4, "Kunci"},
 		[]any{"EMPTY", "MAT", "essay", 4, "Kunci"},
 	)))
@@ -58,20 +58,23 @@ func TestCatalogWorkbookPValueAcceptsOptionalDecimalsAndRejectsWholeBatch(t *tes
 	}
 	defer book.Close()
 	book.SetCellStr("Data", "J1", "p_value")
-	book.SetCellValue("Data", "J2", 0)
+	book.SetCellValue("Data", "J2", 12.5)
 	book.SetCellStr("Data", "J3", "0,35")
-	book.SetCellStr("Data", "J4", "1,01")
-	result, err := s.ImportCatalogWorkbook(ctx, "items", workbookBytes(t, book), true)
-	if err != nil || result.Applied || len(st.items) != 0 || len(result.Errors) != 1 || result.Errors[0].Column != "p_value" {
-		t.Fatalf("invalid P-Value was not rejected atomically: %+v %v", result, err)
+	for _, invalid := range []string{"0", "-0,01"} {
+		book.SetCellStr("Data", "J4", invalid)
+		result, err := s.ImportCatalogWorkbook(ctx, "items", workbookBytes(t, book), true)
+		if err != nil || result.Applied || len(st.items) != 0 || len(result.Errors) != 1 ||
+			result.Errors[0].Row != 4 || result.Errors[0].Column != "p_value" {
+			t.Fatalf("P-Value %q was not rejected atomically: %+v %v", invalid, result, err)
+		}
 	}
 	book.SetCellStr("Data", "J4", "")
-	result, err = s.ImportCatalogWorkbook(ctx, "items", workbookBytes(t, book), true)
+	result, err := s.ImportCatalogWorkbook(ctx, "items", workbookBytes(t, book), true)
 	if err != nil || !result.Applied || len(result.Rows) != 3 {
 		t.Fatalf("valid P-Value workbook did not apply: %+v %v", result, err)
 	}
-	for i, id := range []string{"ZERO", "COMMA", "EMPTY"} {
-		want := []*float64{metadataFloat(0), metadataFloat(.35), nil}[i]
+	for i, id := range []string{"ABOVE-ONE", "COMMA", "EMPTY"} {
+		want := []*float64{metadataFloat(12.5), metadataFloat(.35), nil}[i]
 		for _, value := range []*float64{st.items[id].PValue, result.Rows[i].PValue} {
 			if (value == nil) != (want == nil) || (value != nil && *value != *want) {
 				t.Fatalf("item %s: P-Value=%v expected %v", id, value, want)

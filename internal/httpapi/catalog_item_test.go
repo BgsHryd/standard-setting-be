@@ -145,13 +145,14 @@ func TestAdminItemMetadataRequiresKJAndRoundTripsNumericalFields(t *testing.T) {
 		wantPValue     any
 	}{
 		{"negative measure", `"kj":" A ","measure":-1.25,"optionCount":4,"pValue":1`, 200, "A", -1.25, 1.0},
-		{"zero metadata", `"kj":"B","measure":0,"optionCount":4,"pValue":0`, 200, "B", 0.0, 0.0},
+		{"zero measure and small positive p-value", `"kj":"B","measure":0,"optionCount":4,"pValue":0.000001`, 200, "B", 0.0, 0.000001},
+		{"zero p-value", `"kj":"A","optionCount":4,"pValue":0`, 409, "", nil, nil},
 		{"absent metadata", `"kj":"A","optionCount":4`, 200, "A", nil, nil},
 		{"missing key", `"measure":2`, 409, "", nil, nil},
 		{"blank key", `"kj":"  ","measure":-2`, 409, "", nil, nil},
 		{"non-numeric measure", `"kj":"A","measure":"abc"`, 422, "", nil, nil},
 		{"negative p-value", `"kj":"A","optionCount":4,"pValue":-0.01`, 409, "", nil, nil},
-		{"p-value exceeds one", `"kj":"A","optionCount":4,"pValue":1.01`, 409, "", nil, nil},
+		{"p-value above one", `"kj":"A","optionCount":4,"pValue":1250.25`, 200, "A", nil, 1250.25},
 		{"non-numeric p-value", `"kj":"A","optionCount":4,"pValue":"0,5"`, 422, "", nil, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -201,6 +202,26 @@ func TestAdminItemMetadataRequiresKJAndRoundTripsNumericalFields(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAdminItemMetadataCanPreserveLegacyZeroPValue(t *testing.T) {
+	zero := 0.0
+	old := domain.Item{ID: "MAT-OLD", SubjectCode: "MAT", SubjectName: "Matematika", QuestionType: domain.QuestionTypePG, MaxScore: 1, KJ: "A", UsageStatus: domain.ItemAvailable, PValue: &zero}
+	st := &catalogMetadataStore{items: []domain.Item{old}}
+	h := &Handler{service: service.New(st, nil, "")}
+	app := fiber.New()
+	app.Post("/items", h.saveItems)
+	body := `{"items":[{"id":"MAT-OLD","subjectCode":"MAT","subjectName":"Matematika","questionType":"pilihan_ganda","maxScore":1,"kj":"B","pValue":0}]}`
+	req := httptest.NewRequest("POST", "/items", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 || st.items[0].KJ != "B" || st.items[0].PValue == nil || *st.items[0].PValue != 0 {
+		t.Fatalf("status %d, item %+v", res.StatusCode, st.items[0])
 	}
 }
 

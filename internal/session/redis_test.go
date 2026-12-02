@@ -73,8 +73,8 @@ func TestLoginLimiterAtomicTTLAndSharedAcrossClients(t *testing.T) {
 	}
 	for _, key := range keys {
 		ttl, _ := r.client.TTL(ctx, key).Result()
-		if ttl <= 0 || ttl > 15*time.Minute {
-			t.Fatalf("counter has no bounded TTL: %v", ttl)
+		if ttl < 4*time.Minute || ttl > 5*time.Minute {
+			t.Fatalf("counter should expire in about 5 minutes: %v", ttl)
 		}
 	}
 	other := NewRedis(r.client.Options().Addr, "", 0)
@@ -88,8 +88,18 @@ func TestLoginLimiterAtomicTTLAndSharedAcrossClients(t *testing.T) {
 	if retry, err := r.ReserveLogin(ctx, "same", "other-ip"); err != nil || retry != 0 {
 		t.Fatalf("username not reset: %v %v", retry, err)
 	}
-	if retry, err := r.ReserveLogin(ctx, "fresh", "192.0.2.1"); err != nil || retry <= 0 {
-		t.Fatalf("success cleared IP spray guard: %v %v", retry, err)
+	// The 40 concurrent attempts above all count against their shared IP.
+	for attempt := 41; attempt <= 300; attempt++ {
+		username := fmt.Sprintf("user-%d", attempt)
+		if retry, err := other.ReserveLogin(ctx, username, "192.0.2.1"); err != nil || retry != 0 {
+			t.Fatalf("attempt %d from shared IP should be allowed: %v %v", attempt, retry, err)
+		}
+		if err := other.ResetLogin(ctx, username); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if retry, err := r.ReserveLogin(ctx, "fresh", "192.0.2.1"); err != nil || retry <= 0 || retry > 5*time.Minute {
+		t.Fatalf("attempt 301 from shared IP should be limited: %v %v", retry, err)
 	}
 }
 func TestLoginLimiterExpiresAndSessionReplayFails(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 )
 
 var measurePattern = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)(?:[eE][+-]?[0-9]+)?$`)
-var errInvalidPValue = errors.New("P-Value harus angka antara 0 dan 1")
+var errInvalidPValue = errors.New("P-Value harus berupa angka lebih dari 0")
 
 type ItemMetadataUpdate struct {
 	ItemID          string
@@ -75,7 +75,7 @@ func ParsePValue(value string) (*float64, error) {
 }
 
 func ValidatePValue(value *float64) error {
-	if value != nil && (math.IsNaN(*value) || *value < 0 || *value > 1) {
+	if value != nil && (math.IsNaN(*value) || math.IsInf(*value, 0) || *value <= 0) {
 		return errInvalidPValue
 	}
 	return nil

@@ -91,7 +91,7 @@ func TestCatalogItemUpdateWorkbookUpdatesOnlyMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	first := []any{"MAT-001", "B", 0, "sukar", 0}
+	first := []any{"MAT-001", "B", 0, "sukar", "12,5"}
 	second := []any{"MAT-002", "", "-1,25"}
 	f.SetSheetRow("Data", "A2", &first)
 	f.SetSheetRow("Data", "A3", &second)
@@ -99,7 +99,7 @@ func TestCatalogItemUpdateWorkbookUpdatesOnlyMetadata(t *testing.T) {
 	preview, err := s.ImportCatalogWorkbook(ctx, "items-update", data, false)
 	if err != nil || !preview.Valid || preview.Applied || preview.Count != 2 || len(preview.Rows) != 2 ||
 		preview.Rows[0].Measure == nil || *preview.Rows[0].Measure != 0 || preview.Rows[1].KJ != "" ||
-		preview.Rows[0].PValue == nil || *preview.Rows[0].PValue != 0 || preview.Rows[1].PValue != nil {
+		preview.Rows[0].PValue == nil || *preview.Rows[0].PValue != 12.5 || preview.Rows[1].PValue != nil {
 		t.Fatalf("unexpected preview: %+v, %v", preview, err)
 	}
 	unchanged, err := st.GetItem(ctx, before.ID)
@@ -113,7 +113,7 @@ func TestCatalogItemUpdateWorkbookUpdatesOnlyMetadata(t *testing.T) {
 	after, err := st.GetItem(ctx, before.ID)
 	want := before
 	zero := 0.0
-	want.KJ, want.Measure, want.MeasureCategory, want.PValue, want.UpdatedAt = "B", &zero, "Sukar", &zero, after.UpdatedAt
+	want.KJ, want.Measure, want.MeasureCategory, want.PValue, want.UpdatedAt = "B", &zero, "Sukar", metadataFloat(12.5), after.UpdatedAt
 	if err != nil || !reflect.DeepEqual(after, want) {
 		t.Fatalf("updated unexpected fields: %+v, %v", after, err)
 	}
@@ -123,13 +123,15 @@ func TestCatalogItemUpdateWorkbookUpdatesOnlyMetadata(t *testing.T) {
 		t.Fatalf("partial update lost existing metadata: %+v, %v", other, err)
 	}
 	f.SetCellStr("Data", "E2", "0,25")
-	f.SetCellStr("Data", "E3", "-0.01")
-	invalidPValue, err := s.ImportCatalogWorkbook(ctx, "items-update", workbookBytes(t, f), true)
-	if err != nil || invalidPValue.Applied || len(invalidPValue.Errors) != 1 ||
-		invalidPValue.Errors[0].Row != 3 || invalidPValue.Errors[0].Column != "p_value" {
-		t.Fatalf("invalid P-Value update did not reject the batch: %+v %v", invalidPValue, err)
+	for _, invalid := range []string{"0", "-0.01"} {
+		f.SetCellStr("Data", "E3", invalid)
+		invalidPValue, err := s.ImportCatalogWorkbook(ctx, "items-update", workbookBytes(t, f), true)
+		if err != nil || invalidPValue.Applied || len(invalidPValue.Errors) != 1 ||
+			invalidPValue.Errors[0].Row != 3 || invalidPValue.Errors[0].Column != "p_value" {
+			t.Fatalf("P-Value %q update did not reject the batch: %+v %v", invalid, invalidPValue, err)
+		}
 	}
-	if got, err := st.GetItem(ctx, before.ID); err != nil || got.PValue == nil || *got.PValue != 0 {
+	if got, err := st.GetItem(ctx, before.ID); err != nil || got.PValue == nil || *got.PValue != 12.5 {
 		t.Fatalf("invalid batch modified another item: %+v %v", got, err)
 	}
 	rejected, err := s.ImportCatalogWorkbook(ctx, "items-update", itemUpdateWorkbook(t, []any{"MAT-001", "C"}, []any{"NEW", "B"}), true)
