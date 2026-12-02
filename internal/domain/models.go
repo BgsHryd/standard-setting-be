@@ -111,6 +111,7 @@ type ProjectSubject struct {
 	SEM                 *float64                      `json:"sem" bson:"sem"`
 	ShowKJ              bool                          `json:"showKJ" bson:"showKJ"`
 	ShowMeasure         bool                          `json:"showMeasure" bson:"showMeasure"`
+	ShowPValue          *bool                         `json:"showPValue,omitempty" bson:"showPValue,omitempty"`
 	ShowWrightMap       *bool                         `json:"showWrightMap,omitempty" bson:"showWrightMap,omitempty"`
 	PracticeStatus      string                        `json:"practiceStatus" bson:"practiceStatus"`
 	FinalNBK            *NBKDecision                  `json:"finalNBK,omitempty" bson:"finalNBK,omitempty"`
@@ -130,6 +131,14 @@ type ProjectSubject struct {
 
 func (s ProjectSubject) WrightMapVisibleToPanelists() bool {
 	return s.ShowWrightMap != nil && *s.ShowWrightMap
+}
+
+func (s ProjectSubject) PValueVisibleToPanelists() bool {
+	if s.ShowPValue == nil {
+		// Before the separate switch, P-Value followed Measure.
+		return s.ShowMeasure
+	}
+	return *s.ShowPValue
 }
 
 // KJ, Measure, and P-Value are exposed only through DTOs with an explicit access policy.

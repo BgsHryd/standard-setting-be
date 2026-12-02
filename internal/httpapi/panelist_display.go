@@ -16,6 +16,8 @@ type panelistItemDTO struct {
 }
 
 func panelistFormView(form service.PanelistForm) any {
+	showPValue := form.Subject.PValueVisibleToPanelists()
+	form.Subject.ShowPValue = &showPValue
 	items := make([]panelistItemDTO, len(form.Items))
 	for i, item := range form.Items {
 		items[i].Item = item
@@ -31,6 +33,8 @@ func panelistFormView(form service.PanelistForm) any {
 		if form.Subject.ShowMeasure {
 			items[i].Measure = item.Measure
 			items[i].MeasureCategory = item.MeasureCategory
+		}
+		if showPValue {
 			items[i].PValue = item.PValue
 		}
 	}
@@ -47,6 +51,7 @@ func (h *Handler) setPanelistDisplay(c *fiber.Ctx) error {
 	var request struct {
 		ShowKJ         *bool `json:"showKJ"`
 		ShowMeasure    *bool `json:"showMeasure"`
+		ShowPValue     *bool `json:"showPValue"`
 		ShowWrightMap  *bool `json:"showWrightMap"`
 		ProjectVersion *int  `json:"projectVersion"`
 	}
@@ -54,8 +59,11 @@ func (h *Handler) setPanelistDisplay(c *fiber.Ctx) error {
 		return errorResponse(c, 422, "showKJ, showMeasure, dan projectVersion wajib diisi dengan nilai yang valid")
 	}
 	result, err := h.service.SetPanelistDisplay(c.UserContext(), getClaims(c).Subject, service.PanelistDisplayInput{
-		ShowKJ: *request.ShowKJ, ShowMeasure: *request.ShowMeasure,
-		ShowWrightMap: request.ShowWrightMap, ProjectVersion: *request.ProjectVersion,
+		ShowKJ:         *request.ShowKJ,
+		ShowMeasure:    *request.ShowMeasure,
+		ShowPValue:     request.ShowPValue,
+		ShowWrightMap:  request.ShowWrightMap,
+		ProjectVersion: *request.ProjectVersion,
 	})
 	if err != nil {
 		return coreError(c, err, 422)

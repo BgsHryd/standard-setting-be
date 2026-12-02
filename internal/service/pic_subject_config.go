@@ -15,12 +15,12 @@ type PICSubjectConfigInput struct {
 }
 
 type PICSubjectConfigView struct {
+	PanelistDisplayView
 	ProjectName         string `json:"projectName"`
 	SubjectCode         string `json:"subjectCode"`
 	SubjectName         string `json:"subjectName"`
 	CandidateDefinition string `json:"candidateDefinition"`
 	CandidateVersion    int    `json:"candidateVersion"`
-	ProjectVersion      int    `json:"projectVersion"`
 	ReadOnly            bool   `json:"readOnly"`
 }
 
@@ -48,7 +48,12 @@ func (s *Service) picConfigAssignment(ctx context.Context, actor string) (domain
 
 func picSubjectConfigView(p domain.Project, index int) PICSubjectConfigView {
 	sub := p.Subjects[index]
-	return PICSubjectConfigView{ProjectName: p.Name, SubjectCode: sub.Code, SubjectName: sub.Name, CandidateDefinition: sub.CandidateDefinition, CandidateVersion: sub.CandidateVersion, ProjectVersion: p.Version, ReadOnly: p.Status == domain.ProjectCompleted}
+	return PICSubjectConfigView{
+		PanelistDisplayView: panelistDisplayView(sub, p.Version),
+		ProjectName:         p.Name, SubjectCode: sub.Code, SubjectName: sub.Name,
+		CandidateDefinition: sub.CandidateDefinition, CandidateVersion: sub.CandidateVersion,
+		ReadOnly: p.Status == domain.ProjectCompleted,
+	}
 }
 
 func (s *Service) PICSubjectConfig(ctx context.Context, actor string) (PICSubjectConfigView, error) {

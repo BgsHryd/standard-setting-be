@@ -40,6 +40,7 @@ func TestPanelistDisplayRequiresBothBooleansAndVersion(t *testing.T) {
 		`{}`, `{"showKJ":true,"projectVersion":0}`, `{"showKJ":false,"showMeasure":false}`,
 		`{"showKJ":"true","showMeasure":false,"projectVersion":0}`,
 		`{"showKJ":true,"showMeasure":null,"projectVersion":0}`,
+		`{"showKJ":true,"showMeasure":true,"showPValue":"false","projectVersion":0}`,
 		`{"showKJ":true,"showMeasure":false,"projectVersion":-1}`,
 	} {
 		request := httptest.NewRequest("PUT", "/settings", strings.NewReader(body))
@@ -51,6 +52,32 @@ func TestPanelistDisplayRequiresBothBooleansAndVersion(t *testing.T) {
 		response.Body.Close()
 		if response.StatusCode != 422 {
 			t.Fatal("missing or invalid configuration accepted")
+		}
+	}
+}
+
+func TestPanelistPValueVisibilityIndependentOfMeasure(t *testing.T) {
+	zero := 0.0
+	for _, visible := range []bool{true, false} {
+		form := service.PanelistForm{
+			Subject: domain.ProjectSubject{ShowMeasure: !visible, ShowPValue: &visible},
+			Items:   []domain.Item{{ID: "zero", PValue: &zero}, {ID: "empty"}},
+		}
+		encoded, err := json.Marshal(panelistFormView(form))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var view struct {
+			Subject map[string]any   `json:"subject"`
+			Items   []map[string]any `json:"items"`
+		}
+		if err := json.Unmarshal(encoded, &view); err != nil {
+			t.Fatal(err)
+		}
+		value, included := view.Items[0]["pValue"]
+		_, emptyIncluded := view.Items[1]["pValue"]
+		if view.Subject["showPValue"] != visible || included != visible || (visible && value != zero) || emptyIncluded {
+			t.Fatalf("wrong P-Value fields for visibility %t: %s", visible, encoded)
 		}
 	}
 }

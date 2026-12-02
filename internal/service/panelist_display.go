@@ -11,6 +11,7 @@ import (
 type PanelistDisplayInput struct {
 	ShowKJ         bool  `json:"showKJ"`
 	ShowMeasure    bool  `json:"showMeasure"`
+	ShowPValue     *bool `json:"showPValue"`
 	ShowWrightMap  *bool `json:"showWrightMap"`
 	ProjectVersion int   `json:"projectVersion"`
 }
@@ -18,8 +19,19 @@ type PanelistDisplayInput struct {
 type PanelistDisplayView struct {
 	ShowKJ         bool `json:"showKJ"`
 	ShowMeasure    bool `json:"showMeasure"`
+	ShowPValue     bool `json:"showPValue"`
 	ShowWrightMap  bool `json:"showWrightMap"`
 	ProjectVersion int  `json:"projectVersion"`
+}
+
+func panelistDisplayView(subject domain.ProjectSubject, projectVersion int) PanelistDisplayView {
+	return PanelistDisplayView{
+		ShowKJ:         subject.ShowKJ,
+		ShowMeasure:    subject.ShowMeasure,
+		ShowPValue:     subject.PValueVisibleToPanelists(),
+		ShowWrightMap:  subject.WrightMapVisibleToPanelists(),
+		ProjectVersion: projectVersion,
+	}
 }
 
 // SetPanelistDisplay derives the project and subject from the current PIC assignment.
@@ -57,6 +69,11 @@ func (s *Service) SetPanelistDisplay(ctx context.Context, actor string, input Pa
 			return err
 		}
 		subject := &p.Subjects[index]
+		showPValue := subject.PValueVisibleToPanelists()
+		if input.ShowPValue != nil {
+			showPValue = *input.ShowPValue
+		}
+		subject.ShowPValue = &showPValue
 		subject.ShowKJ = input.ShowKJ
 		subject.ShowMeasure = input.ShowMeasure
 		if input.ShowWrightMap != nil {
@@ -70,10 +87,7 @@ func (s *Service) SetPanelistDisplay(ctx context.Context, actor string, input Pa
 		if err := s.recordAudit(tx, actor, p.ID, p.ID, "panelist_display_update"); err != nil {
 			return err
 		}
-		result = PanelistDisplayView{
-			ShowKJ: subject.ShowKJ, ShowMeasure: subject.ShowMeasure,
-			ShowWrightMap: subject.WrightMapVisibleToPanelists(), ProjectVersion: p.Version,
-		}
+		result = panelistDisplayView(*subject, p.Version)
 		return nil
 	})
 	return result, err

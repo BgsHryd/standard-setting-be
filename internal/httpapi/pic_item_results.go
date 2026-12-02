@@ -26,6 +26,8 @@ func picItemsWithMetadata(items []domain.Item) []picMonitoringItem {
 }
 
 func picMonitoringResponse(monitoring service.Monitoring) any {
+	showPValue := monitoring.Subject.PValueVisibleToPanelists()
+	monitoring.Subject.ShowPValue = &showPValue
 	return struct {
 		service.Monitoring
 		Items []picMonitoringItem `json:"items"`
